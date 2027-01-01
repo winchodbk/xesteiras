@@ -1,0 +1,77 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { daysToRapa, jornadaOf, seasonOf, YEAR, yearOf } from '../data/calendar';
+import { PARCEL_FEEDS, PARCELS, perimeter, SPECIES_IDS, TREES } from '../data/map';
+import { Herd, Horse, Save } from './models';
+import { PersistenceService } from './persistence.service';
+import { alertsOf, freshSave, grazing, horseById } from './rules';
+
+const num = (v: unknown, or: number) => (typeof v === 'number' && Number.isFinite(v) ? v : or);
+
+/** Completa una partida guardada con lo que le falte, y descarta lo que no cuadre */
+function repair(raw: Partial<Save>): Save {
+  const base = freshSave();
+  const s: Save = { ...base, ...raw };
+  s.parcels = Math.min(PARCELS.length, Math.max(1, num(raw.parcels, 1)));
+  s.herds = (Array.isArray(raw.herds) && raw.herds.length ? raw.herds : base.herds).filter((h: Herd) => h.parcel < s.parcels);
+  const homes = new Set(s.herds.map((h) => h.id));
+  const sane = (h: Horse) => h && h.genes && Array.isArray(h.genes.T) && typeof h.casta === 'number';
+  s.horses = (Array.isArray(raw.horses) ? raw.horses.filter(sane) : base.horses).map((h) => ({ ...h, sire: h.sire ?? null, dam: h.dam ?? null, herd: homes.has(h.herd) ? h.herd : s.herds[0].id }));
+  for (const m of s.herds) if (!horseById(s, m.stallion)) m.stallion = null;
+  s.fence = {};
+  for (const e of perimeter(s.parcels)) s.fence[e.id] = { health: 80, known: 80, seen: s.day, ...raw.fence?.[e.id] };
+  if (s.escape && !s.fence[s.escape.edge]) s.escape = null;
+  s.trees = TREES.map((_, i) => num(raw.trees?.[i], 3));
+  for (const k of SPECIES_IDS) s.logs[k] = num(raw.logs?.[k], 0);
+  s.rapa = { ...base.rapa, ...raw.rapa };
+  s.tally = { ...base.tally, ...raw.tally };
+  s.log = Array.isArray(raw.log) ? raw.log : [];
+  s.milestones = Array.isArray(raw.milestones) ? raw.milestones : [];
+  s.market = (Array.isArray(raw.market) ? raw.market : []).filter((o) => o && sane(o.horse));
+  s.nextId = Math.max(num(raw.nextId, 1), ...s.horses.map((h) => h.id + 1), ...s.market.map((o) => o.horse.id + 1));
+  return s;
+}
+
+/** Fuente única de verdad de la partida. Las reglas están en rules.ts; aquí solo se aplican y se guardan. */
+@Injectable({ providedIn: 'root' })
+export class GameStateService {
+  private readonly store = inject(PersistenceService);
+  private readonly current = signal<Save>(freshSave());
+  readonly save = this.current.asReadonly();
+  readonly hasSave = signal(false);
+
+  readonly day = computed(() => this.save().day);
+  readonly season = computed(() => seasonOf(this.day()));
+  readonly jornada = computed(() => jornadaOf(this.day()));
+  readonly year = computed(() => yearOf(this.day()));
+  readonly toRapa = computed(() => daysToRapa(this.day()));
+  /** Es el día de la Rapa y aún no se ha celebrado */
+  readonly rapaDay = computed(() => this.toRapa() === 0 && !this.save().rapa.done);
+  readonly alerts = computed(() => alertsOf(this.save()));
+  /** Los que se conocen: un potro recién nacido no cuenta hasta que alguien lo ve */
+  readonly horses = computed(() => this.save().horses.filter((h) => h.seen));
+  readonly capacity = computed(() => Math.floor(this.save().parcels * PARCEL_FEEDS));
+  readonly grazing = computed(() => grazing(this.save()));
+  readonly yearDay = computed(() => this.day() % YEAR);
+
+  constructor() {
+    const saved = this.store.load();
+    if (!saved) return;
+    this.hasSave.set(true);
+    this.current.set(repair(saved));
+  }
+
+  newGame(name: string): void {
+    this.hasSave.set(true);
+    this.current.set(freshSave(name.trim().slice(0, 16) || 'Xesteiras'));
+    this.store.save(this.current());
+  }
+
+  /** Aplica una regla sobre una copia, la publica y la guarda. Devuelve lo que devuelva la regla. */
+  change<T>(rule: (s: Save) => T): T {
+    const next = structuredClone(this.current());
+    const result = rule(next);
+    this.current.set(next);
+    this.store.save(next);
+    return result;
+  }
+}
