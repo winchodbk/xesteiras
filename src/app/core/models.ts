@@ -55,6 +55,13 @@ export interface Offer {
   price: number;
 }
 
+export interface Stand {
+  /** null si está cortado y sin plantar */
+  kind: Species | null;
+  /** Jornadas desde que se plantó */
+  age: number;
+}
+
 export interface LogEntry {
   day: number;
   text: string;
@@ -95,11 +102,10 @@ export interface Save {
   /** Hierba seca cada jornada mientras haya dinero */
   feeding: boolean;
   dewormed: number;
-  /** Golpes de hacha que quedan hoy */
-  energy: number;
-  /** Fase de cada árbol de la fraga: 0 tocón, 3 adulto */
-  trees: number[];
-  logs: Record<Species, number>;
+  /** Rodales de madera, en el orden de STANDS */
+  woods: Stand[];
+  /** Mientras el maderista espera respuesta: lo que paga este año por cada madera, 1 es lo normal */
+  timber: Record<Species, number> | null;
   market: Offer[];
   rapa: Rapa;
   log: LogEntry[];
@@ -108,5 +114,5 @@ export interface Save {
   /** Última ronda en la que se miró algo */
   lastRound: number;
   /** Potros vendidos, años de rapa y demás cuentas para los hitos */
-  tally: { sold: number; earned: number; born: number; rapas: number; logs: number };
+  tally: { sold: number; earned: number; born: number; rapas: number; stands: number };
 }

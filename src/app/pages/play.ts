@@ -13,10 +13,11 @@ import { Hud } from '../ui/hud';
 import { MapPanel } from '../ui/map';
 import { Notebook } from '../ui/notebook';
 import { EscapePanel, RapaPanel } from '../ui/rapa';
+import { TimberPanel } from '../ui/timber';
 
 @Component({
   selector: 'app-play',
-  imports: [RouterLink, Hud, CarePanel, FairPanel, HerdPanel, MapPanel, Notebook, EscapePanel, RapaPanel],
+  imports: [RouterLink, Hud, CarePanel, FairPanel, HerdPanel, MapPanel, Notebook, EscapePanel, RapaPanel, TimberPanel],
   // El motor vive lo que vive esta pantalla
   providers: [GameService, SceneService, InputService],
   template: `
@@ -30,6 +31,7 @@ import { EscapePanel, RapaPanel } from '../ui/rapa';
         @case ('manada') { <app-herd /> }
         @case ('cuidados') { <app-care /> }
         @case ('feria') { <app-fair /> }
+        @case ('madera') { <app-timber /> }
         @case ('mapa') { <app-map /> }
         @case ('cuaderno') { <app-notebook /> }
         @case ('ajustes') { <app-notebook start="ajustes" /> }

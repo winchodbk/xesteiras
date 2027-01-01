@@ -1,5 +1,5 @@
 import { CanvasTexture, ConeGeometry, Group, Mesh } from 'three';
-import { CURRO, FenceEdge, FRAGA, SUMMIT } from '../../data/map';
+import { CURRO, FenceEdge, SUMMIT, WOODPILE } from '../../data/map';
 import { dice, ground, tracks } from '../terrain';
 import { bake, Shape } from './shape';
 
@@ -84,14 +84,13 @@ export function houseModel(x: number, z: number, turn: number): Mesh {
   return m;
 }
 
-/** Leñera y tajo de la fraga */
+/** Leñera y tajo junto a los rodales */
 export function woodpileModel(): Mesh {
   const s = new Shape();
   for (let r = 0; r < 3; r++) for (let i = 0; i < 5 - r; i++) s.tube(0.24, 0.24, 1.7, ['#a97b52', '#b98d60', '#94704f'][(i + r) % 3], (i - (4 - r) / 2) * 0.5, 0.24 + r * 0.43, 0, { rx: Math.PI / 2 }).tube(0.19, 0.19, 1.74, '#e3c495', (i - (4 - r) / 2) * 0.5, 0.24 + r * 0.43, 0, { rx: Math.PI / 2 });
   s.tube(0.42, 0.48, 0.55, '#94704f', 2.3, 0.25, 0.6).tube(0.36, 0.36, 0.04, '#e3c495', 2.3, 0.54, 0.6);
   const m = s.mesh();
-  const x = FRAGA.x - 5;
-  const z = FRAGA.z + 11;
+  const { x, z } = WOODPILE;
   m.position.set(x, ground(x, z), z);
   return m;
 }

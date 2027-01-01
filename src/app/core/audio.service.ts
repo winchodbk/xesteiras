@@ -1,7 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { PersistenceService } from './persistence.service';
 
-export type Sound = 'moneda' | 'hacha' | 'cae' | 'tronco' | 'relincho' | 'nacer' | 'aviso' | 'golpe' | 'claxon' | 'grito' | 'jornada' | 'fiesta' | 'visto';
+export type Sound = 'moneda' | 'cae' | 'relincho' | 'nacer' | 'aviso' | 'golpe' | 'claxon' | 'grito' | 'jornada' | 'fiesta' | 'visto';
 
 /** Aire de muiñeira lenta en sol mixolidio: [acorde, melodía]. Notas MIDI; cada nota, [altura, corcheas]. Seis corcheas por compás. */
 type Bar = [number[], [number, number][]];
@@ -77,15 +77,11 @@ export class AudioService {
     const tune = (notes: number[], gap: number, level = 0.13) => notes.forEach((n, i) => this.bell(n, t + i * gap, 0.5, level, this.master));
     if (sound === 'moneda') tune([86, 91], 0.07);
     else if (sound === 'visto') tune([79, 86], 0.06, 0.1);
-    else if (sound === 'tronco') tune([62, 67], 0.05, 0.16);
     else if (sound === 'nacer') tune([74, 79, 83, 86], 0.1, 0.15);
     else if (sound === 'fiesta') tune([67, 71, 74, 79, 83, 86, 91], 0.09, 0.15);
     else if (sound === 'jornada') tune([67, 74, 79], 0.16, 0.12);
     else if (sound === 'aviso') tune([69, 65], 0.16, 0.18);
-    else if (sound === 'hacha') {
-      this.splash(t, 0.09, 1500, 0.5);
-      this.voice('triangle', 45, t, 0.002, 0.13, 0.35, this.master);
-    } else if (sound === 'cae') {
+    else if (sound === 'cae') {
       for (let i = 0; i < 4; i++) this.splash(t + i * 0.16, 0.1, 1900 - i * 250, 0.12 + i * 0.05);
       this.splash(t + 1.15, 0.5, 260, 0.9);
     } else if (sound === 'golpe') this.splash(t, 0.22, 240, 0.7);

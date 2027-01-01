@@ -100,7 +100,7 @@ export class RapaPanel {
   template: `
     <app-sheet heading="¡Se escaparon!" [note]="'Cedió la valla de la ' + where()" [closable]="false">
       <div class="row">@for (h of gone(); track h.id) { <span><app-portrait [horse]="h" />{{ h.name }}</span> }</div>
-      <p>Hay que salir a buscarlos y rehacer la valla. Se va la jornada entera: ni ronda, ni tala. {{ state.save().money < cost() ? 'No te llega el dinero; el vecino adelanta las estacas y lo quedas a deber.' : '' }}</p>
+      <p>Hay que salir a buscarlos y rehacer la valla. Se va la jornada entera: ni ronda, ni nada. {{ state.save().money < cost() ? 'No te llega el dinero; el vecino adelanta las estacas y lo quedas a deber.' : '' }}</p>
       <footer><button class="main" (click)="game.repair()">Reparar por {{ cost() }} € y perder la jornada</button></footer>
     </app-sheet>
   `,

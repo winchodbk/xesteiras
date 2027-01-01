@@ -28,6 +28,7 @@ type Tab = 'bitacora' | 'hitos' | 'capas' | 'guia' | 'ajustes';
           <p><b>La ronda.</b> Pasa junto a los globos: así tensas las vallas, ves cómo están y descubres los potros. No es obligatoria, pero a la semana sin mirar empiezan los sustos.</p>
           <p><b>El año.</b> Primavera, partos. Verano 1, monta. Verano 5, A Rapa. En invierno falta hierba.</p>
           <p><b>El toxo.</b> Los caballos también lo comen, sobre todo cuando escasea la hierba. Rebrota en primavera; con demasiados caballos, se acaba. En Cuidados ves cuánto queda.</p>
+          <p><b>La madera.</b> El primer día del otoño viene el maderista y ofrece por los rodales maduros; su cuadrilla los corta. Luego replanta: el eucalipto crece pronto y vale poco, el pino va a medias y el carballo tarda, pero es el que más vale.</p>
           <p><b>La sangre.</b> A los dos años, las hijas de tu macho ya crían. Cámbialo antes del verano, desde Manadas o en la Feria.</p>
           <p><b>La fiesta.</b> A Rapa se cobra por entradas. Más caballos, más fama y piezas raras traen más gente.</p>
         }

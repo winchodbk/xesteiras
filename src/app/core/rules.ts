@@ -1,9 +1,9 @@
-import { COVER, daysToRapa, FOALING, RAPA, seasonIndex, seasonOf, YEAR, yearOf } from '../data/calendar';
+import { COVER, daysToRapa, FOALING, RAPA, seasonIndex, seasonOf, TIMBER, YEAR, yearOf } from '../data/calendar';
 import { coatOf, COATS, FAIR } from '../data/coats';
-import { ENERGY, GORSE_FEEDS, GRASS_FEEDS, PARCELS, perimeter, SPECIES, SPECIES_IDS, TREES } from '../data/map';
+import { GORSE_FEEDS, GRASS_FEEDS, PARCELS, perimeter, SPECIES } from '../data/map';
 import { MILESTONES } from '../data/milestones';
 import { ageOf, between, breed, clamp, isAdult, kinship, makeHorse, starsOf, TOO_CLOSE, wildGenes } from './genetics';
-import { FenceState, Horse, LogEntry, Offer, Save, Weather } from './models';
+import { FenceState, Horse, LogEntry, Offer, Save, Species, Stand, Weather } from './models';
 
 /** Por debajo de esto la valla puede ceder */
 export const WEAK = 45;
@@ -60,12 +60,15 @@ function fences(s: Save): void {
   for (const e of perimeter(s.parcels)) s.fence[e.id] = old[e.id] ?? { health: 100, known: 100, seen: s.day };
 }
 
+/** Lo plantado al empezar, con sus años: los dos primeros maduran justo para el primer otoño */
+const START_WOODS: [Species | null, number][] = [['eucalipto', 2.5], ['pino', 4.5], ['carballo', 6], ['eucalipto', 1], ['pino', 2], [null, 0]];
+
 export function freshSave(name = 'Xesteiras'): Save {
   const s: Save = {
     name, day: 0, money: 400, prestige: 0, weather: 'sol', horses: [], herds: [{ id: 1, parcel: 0, stallion: null }], parcels: 1, gorse: PARCELS.map(() => GORSE_START), fence: {}, escape: null,
-    feeding: false, dewormed: -6, energy: ENERGY, trees: TREES.map((_, i) => (i % 5 === 3 ? 2 : 3)), logs: { eucalipto: 0, pino: 0, carballo: 0 },
+    feeding: false, dewormed: -6, woods: START_WOODS.map(([kind, years]) => ({ kind, age: years * YEAR })), timber: null,
     market: [], rapa: { year: 0, penned: null, visitors: 0, done: false }, log: [], milestones: [], nextId: 1, lastRound: -1,
-    tally: { sold: 0, earned: 0, born: 0, rapas: 0, logs: 0 },
+    tally: { sold: 0, earned: 0, born: 0, rapas: 0, stands: 0 },
   };
   fences(s);
   for (const f of Object.values(s.fence)) Object.assign(f, { health: Math.round(between(72, 88)), known: 80, seen: -1 });
@@ -109,7 +112,6 @@ export function nextDay(s: Save, lost = false): void {
   const t = s.day % YEAR;
   const season = seasonOf(s.day);
   s.weather = rollWeather(s.day);
-  s.energy = lost ? 0 : ENERGY;
   if (t % 8 === 0) {
     s.market = fair(s);
     note(s, `Empieza ${season.name === 'Primavera' ? 'la primavera' : `el ${season.name.toLowerCase()}`}. Hay género nuevo en la feria.`);
@@ -208,7 +210,15 @@ function losses(s: Save): void {
 }
 
 function grow(s: Save): void {
-  s.trees = s.trees.map((stage, i) => (stage < 3 && Math.random() < SPECIES[TREES[i].kind].grow ? stage + 1 : stage));
+  for (const w of s.woods) if (w.kind) w.age++;
+  const t = s.day % YEAR;
+  if (t === TIMBER.from && s.woods.some(isRipe)) {
+    s.timber = { eucalipto: between(0.8, 1.25), pino: between(0.8, 1.25), carballo: between(0.8, 1.25) };
+    note(s, 'Ha venido el maderista a ver los rodales maduros. Espera hasta que acabe el otoño.', 'bien');
+  } else if (t === TIMBER.to && s.timber) {
+    s.timber = null;
+    note(s, 'El maderista se ha ido. Volverá el otoño que viene.');
+  }
 }
 
 function wear(s: Save, lost: boolean): void {
@@ -383,23 +393,45 @@ export function moveHorse(s: Save, id: number, herdId: number): void {
   if (horse.sex === 'F') for (const h of s.horses) if (h.dam === id && ageOf(h, s.day) < YEAR) h.herd = herdId;
 }
 
-/** Un árbol menos: devuelve los troncos que da */
-export function fell(s: Save, tree: number): number {
-  const { kind } = TREES[tree];
-  const { logs } = SPECIES[kind];
-  s.trees[tree] = 0;
-  s.logs[kind] += logs;
-  s.tally.logs += logs;
-  checkMilestones(s);
-  return logs;
+// --- Madera ---
+
+/** Años que lleva plantado un rodal */
+const yearsOf = (w: Stand) => w.age / YEAR;
+export const isRipe = (w: Stand) => !!w.kind && yearsOf(w) >= SPECIES[w.kind].years;
+
+/** Lo que vale un rodal maduro con precios normales; cada año de más suma, hasta un tope */
+export function standValue(w: Stand): number {
+  if (!w.kind || !isRipe(w)) return 0;
+  const { years, value, gain, late } = SPECIES[w.kind];
+  return value * (1 + gain * Math.min(late, Math.floor(yearsOf(w) - years)));
 }
 
-export const woodValue = (s: Save) => Math.round(SPECIES_IDS.reduce((n, k) => n + s.logs[k] * SPECIES[k].price, 0) * seasonOf(s.day).wood);
-export function sellWood(s: Save): number {
-  const total = woodValue(s);
-  s.money += total;
-  s.logs = { eucalipto: 0, pino: 0, carballo: 0 };
-  return total;
+/** Lo que ofrece hoy el maderista; 0 si no está o aún no se puede cortar */
+export const timberOffer = (s: Save, i: number) => {
+  const w = s.woods[i];
+  return s.timber && w.kind ? Math.round((standValue(w) * s.timber[w.kind]) / 5) * 5 : 0;
+};
+
+/** Acepta la oferta: la cuadrilla corta el rodal entero. Devuelve lo cobrado. */
+export function sellStand(s: Save, i: number): number {
+  const price = timberOffer(s, i);
+  if (!price) return 0;
+  const { kind } = s.woods[i];
+  s.money += price;
+  s.tally.stands++;
+  s.woods[i] = { kind: null, age: 0 };
+  note(s, `Vendido un rodal de ${SPECIES[kind!].name.toLowerCase()}: ${price} €.`, 'bien');
+  checkMilestones(s);
+  return price;
+}
+
+export function plantStand(s: Save, i: number, kind: Species): boolean {
+  const { cost, name } = SPECIES[kind];
+  if (s.woods[i].kind || !canPay(s, cost)) return false;
+  s.money -= cost;
+  s.woods[i] = { kind, age: 0 };
+  note(s, `Rodal plantado de ${name.toLowerCase()}.`);
+  return true;
 }
 
 /** Público de la Rapa: poco al principio; crece con la fama, los caballos reunidos y las piezas vistosas */
@@ -442,7 +474,7 @@ export function checkMilestones(s: Save): void {
   }
 }
 
-export type AlertId = 'fuga' | 'rapa' | 'valla' | 'paridera' | 'desparasitar' | 'sangre' | 'carnes' | 'macho' | 'machos' | 'ronda' | 'deuda';
+export type AlertId = 'fuga' | 'rapa' | 'valla' | 'paridera' | 'desparasitar' | 'sangre' | 'carnes' | 'macho' | 'machos' | 'ronda' | 'deuda' | 'madera';
 export interface Alert {
   id: AlertId;
   text: string;
@@ -457,7 +489,7 @@ export function alertsOf(s: Save): Alert[] {
   const t = s.day % YEAR;
   if (s.escape) add('fuga', true, `Fuga: faltan ${s.escape.horses.length}`, 'Hay que rehacer la valla y salir a buscarlos.');
   if (t === RAPA && !s.rapa.done) add('rapa', true, '¡Hoy es A Rapa!', 'Toca juntar a los caballos en el curro.');
-  if (s.money < 0) add('deuda', true, 'Debes dinero', 'Vende madera o algún caballo para ponerte al día.');
+  if (s.money < 0) add('deuda', true, 'Debes dinero', 'Vende algún caballo para ponerte al día.');
   const weak = Object.values(s.fence).filter((f) => f.known < WEAK && !(s.escape && f.health === 0)).length;
   if (weak) add('valla', true, weak === 1 ? 'Valla floja' : `${weak} vallas flojas`, 'Refuérzala antes de que ceda.');
   const due = s.horses.filter((h) => h.due !== null && h.due - s.day <= 3).length;
@@ -472,6 +504,7 @@ export function alertsOf(s: Save): Alert[] {
   if (thin) add('carnes', s.horses.some((h) => h.condition < 20), `${thin} flacos`, 'Dales hierba seca, desparasita o aligera la cabaña.');
   const alone = s.herds.filter((m) => m.stallion === null).length;
   if (alone) add('macho', false, 'Manada sin macho', 'Sin macho no habrá potros. Búscale uno.');
+  if (s.timber && s.woods.some(isRipe)) add('madera', false, 'Espera el maderista', 'Compra los rodales maduros hasta que acabe el otoño.');
   const spare = spareMales(s).length;
   if (spare > 1) add('machos', false, `${spare} machos de más`, 'Riñen y castigan la valla. Véndelos.');
   const idle = s.day - s.lastRound;

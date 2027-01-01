@@ -19,7 +19,6 @@ npm run build:pages  # build estático en dist/xesteiras/browser, válido en cua
 | Conducir | Palanca de la pantalla, WASD o flechas, o mantener el ratón hacia donde ir | Palanca de la pantalla |
 | Andar | Lo mismo | Palanca, o dejar el dedo puesto |
 | Freno de mano | Espacio | |
-| Talar, entrar en la fraga | E, o clic en el árbol | Tocar el árbol o el botón |
 | Gritar en el arreo | Espacio | Botón «¡Eeeh!» |
 | Ficha de un caballo | Clic encima | Tocarlo |
 | Siguiente jornada | N | Botón grande |
@@ -35,7 +34,7 @@ El tiempo solo pasa con **Siguiente jornada**: 8 por estación, 32 al año. Los 
 - **Ronda**: pasar con el coche junto a los globos. Tensa las vallas, enseña cómo están y descubre a los potros. Es opcional.
 - **Toxo**: los caballos lo ramonean, más cuanta menos hierba hay. Se ve menguar en cada parcela y rebrota en primavera.
 - **Fuga**: si una valla floja cede, hay que pagar el arreglo y se pierde la jornada.
-- **Fraga**: árboles que se talan a golpes, con unas fuerzas por jornada, y que vuelven a crecer.
+- **Madera**: seis rodales. El primer día del otoño viene el maderista y ofrece por los maduros, con precios que cambian cada año. Si aceptas, su cuadrilla los corta y eliges qué replantar; si no, siguen creciendo.
 - **A Rapa**: la quinta jornada del verano. Se arrea a los caballos al curro, se cobran las entradas y se decide qué vender.
 - **Feria**: sangre nueva cada estación, mejor cuanta más fama.
 
@@ -72,8 +71,14 @@ Todo está en `data/` y `core/`, con nombre propio, para poder afinarlo.
 - Pasar cerca suma 9 puntos; reforzar cuesta 0,90 € por punto; la fuga, 90 € más 20 € por caballo y la jornada entera. Si no llega el dinero, se queda a deber.
 
 **Madera**
-- 14 golpes por jornada. Eucalipto: 3 golpes, 2 troncos a 4 €. Pino: 4, 3 a 4,50 €. Carballo: 6, 5 a 6 €. La leña sube un 25 % en otoño y un 45 % en invierno.
-- Vuelven a crecer en unas 14, 19 y 30 jornadas.
+
+| | Se corta a los | Vale | Cada año de más | Plantar |
+| --- | --- | --- | --- | --- |
+| Eucalipto | 3 años | 260 € | +8 %, hasta 3 años | 25 € |
+| Pino | 5 años | 520 € | +10 %, hasta 5 años | 40 € |
+| Carballo | 9 años | 1.250 € | +12 %, hasta 10 años | 80 € |
+
+- El maderista paga entre un 20 % menos y un 25 % más, distinto para cada madera y cada año, y espera todo el otoño.
 
 **Ampliaciones**: 700, 1.500, 2.800 y 4.500 €. Cada parcela es la querencia de una manada con su macho. Cuidando la cabaña, se llega a cercar todo hacia el año 9.
 
@@ -92,7 +97,7 @@ src/app/
     game.service.ts          Une partida y motor: modos, gestos y paso de jornada
     drive.ts                 Física del todoterreno
     herds.ts                 Manadas autónomas
-    roundup.ts, logging.ts   Arreo y tala
+    roundup.ts, grove.ts     Arreo y rodales de madera
     terrain.ts, ground.ts    Alturas, pistas y zonas; malla y pintura del suelo
     flora.ts, weather.ts     Plantas y obstáculos; lluvia, nieve, niebla y polvo
     models/                  Geometrías procedurales

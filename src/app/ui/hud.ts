@@ -3,14 +3,13 @@ import { AudioService } from '../core/audio.service';
 import { GameStateService } from '../core/game-state.service';
 import { AlertId } from '../core/rules';
 import { WEATHER } from '../data/calendar';
-import { ENERGY, SPECIES, SPECIES_IDS } from '../data/map';
 import { GameService, Panel } from '../engine/game.service';
 import { Icon } from './icon';
 import { Chart } from './map';
 import { Stick } from './stick';
 
 /** A dónde lleva cada aviso */
-const GOES: Record<AlertId, Panel> = { fuga: 'fuga', rapa: 'rapa', valla: 'cuidados', paridera: 'mapa', desparasitar: 'cuidados', sangre: 'manada', carnes: 'cuidados', macho: 'manada', machos: 'manada', ronda: 'mapa', deuda: 'cuidados' };
+const GOES: Record<AlertId, Panel> = { fuga: 'fuga', rapa: 'rapa', valla: 'cuidados', paridera: 'mapa', desparasitar: 'cuidados', sangre: 'manada', carnes: 'cuidados', macho: 'manada', machos: 'manada', ronda: 'mapa', deuda: 'manada', madera: 'madera' };
 
 /** Calendario, dinero, avisos, bitácora y botones */
 @Component({
@@ -53,19 +52,6 @@ const GOES: Record<AlertId, Panel> = { fuga: 'fuga', rapa: 'rapa', valla: 'cuida
       <div class="bottom"><button class="main big" (click)="game.yell()" [disabled]="!r.ready"><kbd>Espacio</kbd>¡Eeeh!</button></div>
     }
 
-    @if (game.mode() === 'fraga') {
-      <section class="wood">
-        <div class="energy" role="meter" aria-label="Fuerzas" aria-valuemin="0" [attr.aria-valuemax]="energy" [attr.aria-valuenow]="state.save().energy">
-          @for (n of swings; track n) { <i [class.on]="n <= state.save().energy"></i> }
-        </div>
-        <p>@for (w of logs(); track w.name) { <span><b>{{ w.n }}</b> {{ w.name }}</span> }</p>
-      </section>
-      <div class="bottom">
-        <button class="main big" (click)="game.act()" [disabled]="!game.prompt()"><kbd>E</kbd>Talar</button>
-        <button class="big" (click)="game.leaveWood()"><app-icon name="coche" />Volver al coche</button>
-      </div>
-    }
-
     @if (game.mode() === 'coche') {
       <div class="corner">
         <ol aria-label="Bitácora">
@@ -87,7 +73,6 @@ const GOES: Record<AlertId, Panel> = { fuga: 'fuga', rapa: 'rapa', valla: 'cuida
         <button class="next main" (click)="game.next()" [disabled]="game.passing()" title="Siguiente jornada (N)"><app-icon [name]="state.rapaDay() ? 'caballo' : 'luna'" /><span>{{ state.rapaDay() ? 'A Rapa' : 'Siguiente jornada' }}</span></button>
         <div>
           @for (b of buttons; track b.panel) { <button class="round" (click)="game.toggle(b.panel)" [attr.aria-label]="b.label" [title]="b.label"><app-icon [name]="b.icon" /><small>{{ b.short }}</small></button> }
-          <button class="round" (click)="game.enterWood()" aria-label="Tala" title="Ir a la fraga a talar"><app-icon name="hacha" /><small>Tala</small></button>
         </div>
       </nav>
     }
@@ -142,9 +127,6 @@ const GOES: Record<AlertId, Panel> = { fuga: 'fuga', rapa: 'rapa', valla: 'cuida
     .round-count { color: #49703a; font-weight: 900; }
     .roundup { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: baseline; gap: 8px; padding: 10px 22px; }
     .roundup strong { font-size: 26px; } .time { margin-left: 14px; } .low { color: #b8432f; }
-    .wood { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; }
-    .wood p { display: flex; gap: 12px; font-size: 14px; }
-    .energy { display: flex; gap: 3px; } .energy i { width: 13px; height: 18px; border-radius: 5px; background: #e8d8bd; transition: background .2s; } .energy .on { background: #7fae5c; }
     kbd { display: none; padding: 1px 8px; border-radius: 7px; background: #ffffff38; font: inherit; font-size: 13px; }
     @media (hover: hover) and (pointer: fine) { kbd { display: inline-block; } }
     @media (max-width: 1100px) { ol { display: none; } }
@@ -153,7 +135,7 @@ const GOES: Record<AlertId, Panel> = { fuga: 'fuga', rapa: 'rapa', valla: 'cuida
       nav .round { width: 48px; height: 48px; border-radius: 17px; } nav .round small { display: none; } nav div { gap: 6px; }
       .next { min-height: 50px; font-size: 16px; padding: 6px 18px; }
       .bottom { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 138px); max-width: 94%; }
-      .roundup, .wood { top: calc(max(12px, env(safe-area-inset-top)) + 108px); white-space: nowrap; }
+      .roundup { top: calc(max(12px, env(safe-area-inset-top)) + 108px); white-space: nowrap; }
       .dash { font-size: 12px; white-space: nowrap; }
       nav.hidden { display: none; }
     }
@@ -167,17 +149,16 @@ export class Hud {
   protected readonly game = inject(GameService);
   protected readonly audio = inject(AudioService);
   protected readonly eight = [1, 2, 3, 4, 5, 6, 7, 8];
-  protected readonly energy = ENERGY;
-  protected readonly swings = Array.from({ length: ENERGY }, (_, i) => i + 1);
   protected readonly buttons = [
     { panel: 'manada', icon: 'caballo', label: 'Manadas (G)', short: 'Manada' },
     { panel: 'cuidados', icon: 'cuidados', label: 'Cuidados y vallas', short: 'Cuidar' },
     { panel: 'feria', icon: 'feria', label: 'Feria', short: 'Feria' },
+    { panel: 'madera', icon: 'hacha', label: 'Madera', short: 'Madera' },
     { panel: 'cuaderno', icon: 'cuaderno', label: 'Cuaderno (C)', short: 'Notas' },
   ] as const;
   protected readonly weather = computed(() => WEATHER[this.state.save().weather]);
   protected readonly log = computed(() => this.state.save().log.slice(-3));
-  protected readonly logs = computed(() => SPECIES_IDS.map((k) => ({ name: SPECIES[k].name.toLowerCase(), n: this.state.save().logs[k] })));
+
 
   protected go(id: AlertId): void {
     if (id === 'rapa') this.game.next();

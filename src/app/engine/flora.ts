@@ -1,7 +1,7 @@
 import { BufferGeometry, ConeGeometry, Group, IcosahedronGeometry, InstancedMesh, Object3D, OctahedronGeometry } from 'three';
 import { SeasonId, Species } from '../core/models';
 import { HOUSES } from '../data/cover';
-import { CURRO, FRAGA, HALF, HOME, PARCELS, corners, Spot, SUMMIT } from '../data/map';
+import { CURRO, HALF, HOME, inStand, PARCELS, corners, Spot, SUMMIT, WOODPILE } from '../data/map';
 import { detail, Leafy, Paint } from './models/paint';
 import { Palette, PALETTES } from './models/season';
 import { Shape } from './models/shape';
@@ -65,7 +65,7 @@ export const houses = HOUSES.filter((h) => trackGap(h.x, h.z) > 2.6);
 const sites = (() => {
   const rnd = dice(21);
   const clear = (x: number, z: number, gap: number) =>
-    trackGap(x, z) > gap && Math.hypot(x - CURRO.x, z - CURRO.z) > 21 && Math.hypot(x - HOME.x, z - HOME.z) > 6 && Math.hypot(x - SUMMIT.x, z - SUMMIT.z) > 9 && Math.hypot(x - FRAGA.x, z - FRAGA.z - 3) > 15 && houses.every((h) => Math.hypot(x - h.x, z - h.z) > 4);
+    trackGap(x, z) > gap && Math.hypot(x - CURRO.x, z - CURRO.z) > 21 && Math.hypot(x - HOME.x, z - HOME.z) > 6 && Math.hypot(x - SUMMIT.x, z - SUMMIT.z) > 9 && !inStand(x, z, 2.2) && Math.hypot(x - WOODPILE.x, z - WOODPILE.z) > 4 && houses.every((h) => Math.hypot(x - h.x, z - h.z) > 4);
   /** Recorre el monte en cuadrícula, con cada punto movido al azar: reparte sin amontonar */
   const sow = (step: number, gap: number, put: (x: number, z: number) => void) => {
     for (let x = step / 2 - HALF; x < HALF; x += step) {
@@ -91,15 +91,6 @@ const sites = (() => {
     else if (land === 'roza' && rnd() < 0.3) woods[1].push(plant(x, z, 0.25 + rnd() * 0.2));
     else if (land === 'prado' && rnd() < 0.04) woods[2].push(plant(x, z, 0.8 + rnd() * 0.4));
   });
-  // La orla de la fraga
-  for (let i = 0, tries = 0; i < 60 && tries < 900; tries++) {
-    const a = rnd() * Math.PI * 2;
-    const d = 16 + rnd() * 11;
-    const x = FRAGA.x + Math.sin(a) * d;
-    const z = FRAGA.z + 3 + Math.cos(a) * d;
-    if (trackGap(x, z) > 3.2 && z < FRAGA.z + 14 && Math.max(Math.abs(x), Math.abs(z)) < HALF - 1) woods[i++ % 3].push(plant(x, z, 0.85 + rnd() * 0.5));
-  }
-
   const rocks: Plant[] = [];
   sow(5, 3, (x, z) => {
     const land = landAt(x, z);

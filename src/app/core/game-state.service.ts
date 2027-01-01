@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { daysToRapa, jornadaOf, seasonOf, YEAR, yearOf } from '../data/calendar';
-import { PARCEL_FEEDS, PARCELS, perimeter, SPECIES_IDS, TREES } from '../data/map';
-import { Herd, Horse, Save } from './models';
+import { PARCEL_FEEDS, PARCELS, perimeter, SPECIES } from '../data/map';
+import { Herd, Horse, Save, Species } from './models';
 import { PersistenceService } from './persistence.service';
 import { alertsOf, freshSave, GORSE_START, grazing, horseById } from './rules';
 
@@ -21,8 +21,17 @@ function repair(raw: Partial<Save>): Save {
   s.fence = {};
   for (const e of perimeter(s.parcels)) s.fence[e.id] = { health: 80, known: 80, seen: s.day, ...raw.fence?.[e.id] };
   if (s.escape && !s.fence[s.escape.edge]) s.escape = null;
-  s.trees = TREES.map((_, i) => num(raw.trees?.[i], 3));
-  for (const k of SPECIES_IDS) s.logs[k] = num(raw.logs?.[k], 0);
+  s.woods = base.woods.map((w, i) => {
+    const old = raw.woods?.[i];
+    return old ? { kind: old.kind && old.kind in SPECIES ? old.kind : null, age: Math.max(0, num(old.age, 0)) } : w;
+  });
+  s.timber = raw.timber ?? null;
+  // Partidas de cuando se talaba a mano: los troncos apilados se cobran y lo demás sobra
+  const before = s as Save & { logs?: Partial<Record<Species, number>>; trees?: unknown; energy?: unknown };
+  if (before.logs) s.money += Math.round(num(before.logs.eucalipto, 0) * 4 + num(before.logs.pino, 0) * 4.5 + num(before.logs.carballo, 0) * 6);
+  delete before.logs;
+  delete before.trees;
+  delete before.energy;
   s.rapa = { ...base.rapa, ...raw.rapa };
   s.tally = { ...base.tally, ...raw.tally };
   s.log = Array.isArray(raw.log) ? raw.log : [];

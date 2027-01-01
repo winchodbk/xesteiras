@@ -14,7 +14,7 @@ export interface Milestone {
 export const MILESTONES: Milestone[] = [
   { id: 'potro', name: 'Patas largas', note: 'Ver nacer el primer potro', prestige: 1, done: (s) => s.tally.born > 0 && s.horses.some((h) => h.born >= 0 && h.seen) },
   { id: 'rapa', name: 'Besteiro', note: 'Completar una Rapa', prestige: 2, done: (s) => s.tally.rapas > 0 },
-  { id: 'leña', name: 'Buena leña', note: 'Apilar 100 troncos en total', prestige: 1, done: (s) => s.tally.logs >= 100 },
+  { id: 'leña', name: 'Buena madera', note: 'Vender seis rodales al maderista', prestige: 1, done: (s) => s.tally.stands >= 6 },
   { id: 'rara', name: 'Rareza del monte', note: 'Criar un potro de capa rara', prestige: 3, done: (s) => s.horses.some((h) => h.born >= 0 && h.seen && COATS[coatOf(h.genes)].rare) },
   { id: 'dos', name: 'Cada uno en su monte', note: 'Tener dos manadas con macho', prestige: 2, done: (s) => s.herds.filter((h) => h.stallion !== null).length >= 2 },
   { id: 'cuatro', name: 'De buena casta', note: 'Criar un caballo de 4 estrellas', prestige: 3, done: (s) => s.horses.some((h) => h.born >= 0 && h.seen && starsOf(h) >= 4) },

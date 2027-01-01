@@ -5,11 +5,11 @@ import { GameStateService } from '../core/game-state.service';
 import { starsOf } from '../core/genetics';
 import * as rules from '../core/rules';
 import { ToastService } from '../core/toast.service';
-import { jornadaOf, seasonOf } from '../data/calendar';
+import { jornadaOf, seasonOf, TIMBER, YEAR } from '../data/calendar';
 import { centerOf, CURRO, FRAGA, HOME, perimeter, Spot, SUMMIT } from '../data/map';
 import { Jeep } from './drive';
 import { InputService } from './input.service';
-import { Logging } from './logging';
+import { Grove } from './grove';
 import { forgetHorses } from './models/horse';
 import { setDetail } from './models/paint';
 import { PALETTES } from './models/season';
@@ -18,8 +18,8 @@ import { SceneService, View } from './scene.service';
 import { altitude, ground, nearestTrack, Surface } from './terrain';
 import { Checkpoint, World } from './world';
 
-export type Panel = 'nada' | 'manada' | 'cuidados' | 'feria' | 'mapa' | 'cuaderno' | 'ajustes' | 'rapa' | 'fuga' | 'ayuda';
-export type Mode = 'coche' | 'fraga' | 'rapa' | 'curro';
+export type Panel = 'nada' | 'manada' | 'cuidados' | 'feria' | 'mapa' | 'cuaderno' | 'ajustes' | 'madera' | 'rapa' | 'fuga' | 'ayuda';
+export type Mode = 'coche' | 'rapa' | 'curro';
 
 const near = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Segundos que tarda en pasar la noche */
@@ -57,7 +57,7 @@ export class GameService {
 
   private world!: World;
   private jeep!: Jeep;
-  private logging!: Logging;
+  private grove!: Grove;
   private drive?: Roundup;
   private hour = 9;
   private night = -1;
@@ -77,13 +77,8 @@ export class GameService {
     this.world = new World();
     this.jeep = new Jeep();
     if (before) this.jeep.place(before.x, before.z, before.yaw);
-    this.logging = new Logging({
-      spend: () => this.spend(),
-      chop: (last) => this.audio.play(last ? 'cae' : 'hacha'),
-      fell: (tree) => this.state.change((s) => rules.fell(s, tree)),
-      gather: () => this.audio.play('tronco'),
-    });
-    this.world.scene.add(this.jeep.root, this.logging.root);
+    this.grove = new Grove();
+    this.world.scene.add(this.jeep.root, this.grove.root);
     this.mode.set('coche');
     this.drive = undefined;
     this.roundup.set(null);
@@ -95,7 +90,8 @@ export class GameService {
       untracked(() => {
         this.world.sync(save);
         this.jeep.barriers = this.world.barriers;
-        this.logging.dress(seasonOf(save.day).id, save.trees);
+        this.grove.sync(seasonOf(save.day).id, save.woods);
+        this.jeep.trunks = this.grove.trunks;
       });
     }, { manualCleanup: true, injector: this.injector });
     const stopInput = this.input.listen(canvas, {
@@ -144,21 +140,20 @@ export class GameService {
     const dir = keys ?? stick;
     if (mode === 'coche') this.steer(dt, free, keys, stick, save.weather === 'lluvia' || save.weather === 'nieve');
     else this.audio.motor(null);
-    this.logging.update(dt, mode === 'fraga' ? this.walkTo(dir, this.logging) : null, mode === 'fraga');
+    this.grove.update(dt);
     if (mode === 'rapa' && this.drive) this.arrear(dt, dir);
 
     const focus = this.focus();
     const scare = mode === 'coche' ? { x: this.jeep.x, z: this.jeep.z, speed: this.jeep.speed } : null;
     this.world.herds.update(dt, scare, focus, this.view.distance);
     const chosen = this.selected() === null ? undefined : this.world.herds.walkers.find((w) => w.id === this.selected());
-    const tree = mode === 'fraga' && this.logging.target !== null ? this.logging.targets[this.logging.target].position : null;
-    this.world.select(chosen ? { x: chosen.x, z: chosen.z, size: chosen.foal ? 0.8 : 1.25 } : tree && { x: tree.x, z: tree.z, size: 1 });
+    this.world.select(chosen ? { x: chosen.x, z: chosen.z, size: chosen.foal ? 0.8 : 1.25 } : null);
     this.world.showMarks(mode === 'coche' ? this.pending() : [], dt);
     this.world.light.update(this.hour, save.weather, focus, this.view.distance, dt);
     this.world.air.update(dt, save.weather, Math.max(0, 1 - Math.abs(this.hour - 8) / 3), focus);
 
     // La cámara acompaña al coche con pereza y mira al norte en lo demás
-    const looks: Record<Mode, View> = { coche: 'coche', fraga: 'fraga', rapa: 'rapa', curro: 'curro' };
+    const looks: Record<Mode, View> = { coche: 'coche', rapa: 'rapa', curro: 'curro' };
     const back = mode === 'coche' && this.jeep.forward < -0.5;
     this.view.follow(focus, mode === 'coche' ? (back ? this.view.yaw : this.jeep.yaw) : Math.PI, looks[mode], mode === 'coche' ? 0.25 + Math.min(1.25, this.jeep.speed * 0.16) : 2, dt);
     this.view.render(this.world.scene);
@@ -173,7 +168,7 @@ export class GameService {
       const lead = this.jeep.forward * 0.55;
       return { x: this.jeep.x + Math.sin(this.jeep.yaw) * lead, y: this.jeep.y, z: this.jeep.z + Math.cos(this.jeep.yaw) * lead };
     }
-    const at = mode === 'fraga' ? { x: (this.logging.x + FRAGA.x) / 2, z: (this.logging.z + FRAGA.z) / 2 } : mode === 'rapa' ? { x: 70 + ((this.drive?.x ?? 70) - 70) * 0.55, z: -74 + ((this.drive?.z ?? -74) + 74) * 0.75 } : { x: CURRO.x, z: CURRO.z };
+    const at = mode === 'rapa' ? { x: 70 + ((this.drive?.x ?? 70) - 70) * 0.55, z: -74 + ((this.drive?.z ?? -74) + 74) * 0.75 } : { x: CURRO.x, z: CURRO.z };
     return { ...at, y: ground(at.x, at.z) };
   }
 
@@ -182,17 +177,13 @@ export class GameService {
     this.clock = 0;
     const { jeep } = this;
     const mode = this.mode();
-    const me = mode === 'fraga' ? this.logging : jeep;
     const slope = Math.round(jeep.slope * 100 * Math.sign(jeep.forward || 1));
-    this.dash.set({ speed: Math.round(jeep.speed * 4.2), slope, altitude: altitude(me.x, me.z), low: Math.abs(jeep.slope) > 0.3 && Math.abs(jeep.forward) < 6, surface: jeep.surface });
-    this.chart.set({ x: me.x, z: me.z, yaw: jeep.yaw, horses: this.world.herds.walkers.filter((w) => !w.foal).map(({ x, z }) => ({ x, z })) });
+    this.dash.set({ speed: Math.round(jeep.speed * 4.2), slope, altitude: altitude(jeep.x, jeep.z), low: Math.abs(jeep.slope) > 0.3 && Math.abs(jeep.forward) < 6, surface: jeep.surface });
+    this.chart.set({ x: jeep.x, z: jeep.z, yaw: jeep.yaw, horses: this.world.herds.walkers.filter((w) => !w.foal).map(({ x, z }) => ({ x, z })) });
     if (this.drive) this.roundup.set({ left: Math.ceil(this.drive.left), inside: this.drive.inside.length, total: this.drive.total, ready: this.drive.rest <= 0 });
     if (mode === 'coche') {
       this.look();
-      this.prompt.set(near(jeep, FRAGA) < FRAGA.radius + 7 ? 'Coger el hacha' : this.state.rapaDay() && near(jeep, CURRO) < 20 ? 'Empezar A Rapa' : null);
-    } else if (mode === 'fraga') {
-      const tree = this.logging.nearest(3.2);
-      this.prompt.set(tree === null ? null : 'Talar');
+      this.prompt.set(near(jeep, FRAGA) < FRAGA.radius + 3 ? 'Ver los rodales' : this.state.rapaDay() && near(jeep, CURRO) < 20 ? 'Empezar A Rapa' : null);
     } else this.prompt.set(null);
   }
 
@@ -298,29 +289,11 @@ export class GameService {
     return d < 0.6 ? null : { x: (goal.x - me.x) / d, z: (goal.z - me.z) / d };
   }
 
-  private spend(): boolean {
-    if (this.state.save().energy <= 0) {
-      this.toast.show('No te quedan fuerzas. Mañana más.');
-      return false;
-    }
-    this.state.change((s) => s.energy--);
-    return true;
-  }
-
   // --- Gestos ---
 
   private tap(x: number, y: number): void {
     if (this.passing() || this.curtain()) return;
     const mode = this.mode();
-    if (mode === 'fraga') {
-      const hit = this.view.pick(x, y, this.logging.targets);
-      const tree = hit ? this.logging.find(hit) : null;
-      if (tree !== null && this.logging.stageOf(tree) === 3) {
-        this.logging.target = tree;
-        this.logging.strike();
-      } else this.logging.strike();
-      return;
-    }
     if (mode !== 'coche') return;
     if (this.panel() !== 'nada' && this.panel() !== 'manada') return;
     // El caballo más cercano al dedo, con margen para no exigir puntería
@@ -347,9 +320,7 @@ export class GameService {
       if (code === 'Space' || code === 'KeyE') this.yell();
     } else if (code === 'Escape') {
       if (this.panel() !== 'nada') this.close();
-      else if (this.mode() === 'fraga') this.leaveWood();
-    } else if (this.mode() === 'fraga' && (code === 'KeyE' || code === 'Space')) this.logging.strike();
-    else if (code === 'KeyE') this.act();
+    } else if (code === 'KeyE') this.act();
     else if (code === 'KeyC') this.toggle('cuaderno');
     else if (code === 'KeyG') this.toggle('manada');
     else if (code === 'KeyT') this.toggle('mapa');
@@ -360,8 +331,7 @@ export class GameService {
 
   act(): void {
     if (this.panel() !== 'nada') return;
-    if (this.mode() === 'fraga') this.logging.strike();
-    else if (this.prompt() === 'Coger el hacha') this.enterWood();
+    if (this.prompt() === 'Ver los rodales') this.toggle('madera');
     else if (this.prompt()) this.openRapa();
   }
 
@@ -394,12 +364,13 @@ export class GameService {
     });
   }
 
-  travel(to: 'casa' | 'cumbre' | 'curro' | number): void {
+  travel(to: 'casa' | 'cumbre' | 'curro' | 'fraga' | number): void {
     this.close();
     if (this.mode() !== 'coche') return;
     this.fade(() => {
-      const at = to === 'casa' || to === 'curro' ? HOME : to === 'cumbre' ? SUMMIT : centerOf(to);
-      const t = to === 'casa' || to === 'curro' ? HOME : nearestTrack(at.x, at.z);
+      const at = to === 'casa' || to === 'curro' || to === 'fraga' ? HOME : to === 'cumbre' ? SUMMIT : centerOf(to);
+      // A la fraga se llega de frente, para ver todos los rodales
+      const t = to === 'fraga' ? { x: FRAGA.x, z: FRAGA.z + 13.5, yaw: Math.PI } : to === 'casa' || to === 'curro' ? HOME : nearestTrack(at.x, at.z);
       this.jeep.place(t.x, t.z, t.yaw);
       this.snap();
     });
@@ -421,27 +392,14 @@ export class GameService {
     }, 380);
   }
 
-  // --- Fraga ---
+  // --- Madera ---
 
-  enterWood(): void {
-    if (this.mode() !== 'coche' || this.passing() || this.panel() === 'fuga' || this.panel() === 'rapa') return;
-    this.close();
-    this.fade(() => {
-      this.mode.set('fraga');
-      const { x, z } = { x: FRAGA.x + 3, z: FRAGA.z + 14 };
-      this.jeep.place(x, z, -Math.PI / 2);
-      this.logging.enter();
-      this.snap();
-    });
-  }
-
-  leaveWood(): void {
-    if (this.mode() !== 'fraga') return;
-    this.fade(() => {
-      this.logging.leave();
-      this.mode.set('coche');
-      this.snap();
-    });
+  /** Acepta la oferta del maderista por un rodal */
+  sellStand(i: number): void {
+    const got = this.state.change((s) => rules.sellStand(s, i));
+    if (!got) return;
+    this.audio.play('cae');
+    this.toast.show(`La cuadrilla corta el rodal: +${got} €.`);
   }
 
   // --- Jornadas ---
@@ -461,10 +419,6 @@ export class GameService {
   }
 
   private dusk(lost: boolean): void {
-    if (this.mode() === 'fraga') {
-      this.logging.leave();
-      this.mode.set('coche');
-    }
     this.selected.set(null);
     this.panel.set('nada');
     this.lost = lost;
@@ -491,6 +445,8 @@ export class GameService {
       this.audio.play('aviso');
       this.panel.set('fuga');
     } else if (this.state.rapaDay()) this.openRapa();
+    // El maderista se presenta el primer día; luego espera a que se le busque
+    else if (s.timber && s.day % YEAR === TIMBER.from) this.panel.set('madera');
   }
 
   private turn(): void {

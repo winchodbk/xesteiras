@@ -1,15 +1,14 @@
 import { inject, Injectable, NgZone } from '@angular/core';
-import { Object3D, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
+import { PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
 import { Detail } from '../core/detail.service';
 import { Spot } from '../data/map';
 import { peep } from './models/paint';
 
-export type View = 'coche' | 'fraga' | 'rapa' | 'curro';
+export type View = 'coche' | 'rapa' | 'curro';
 
 /** Teleobjetivo alto, a la manera de los juegos de rally en miniatura */
 const VIEWS: Record<View, { tilt: number; distance: number }> = {
   coche: { tilt: 0.56, distance: 50 },
-  fraga: { tilt: 0.72, distance: 36 },
   rapa: { tilt: 0.88, distance: 76 },
   curro: { tilt: 0.66, distance: 46 },
 };
@@ -126,11 +125,6 @@ export class SceneService {
     this.aim(px, py);
     const hit = this.ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -height), new Vector3());
     return hit && { x: hit.x, z: hit.z };
-  }
-
-  pick(px: number, py: number, objects: Object3D[]): Object3D | undefined {
-    this.aim(px, py);
-    return this.ray.intersectObjects(objects.filter((o) => o.visible), true)[0]?.object;
   }
 
   /** Distancia en píxeles de un punto del mundo a otro de la pantalla */

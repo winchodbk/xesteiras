@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh } from 'three';
 import { SeasonId } from '../core/models';
-import { CURRO, FRAGA, HALF } from '../data/map';
+import { CURRO, HALF, WOODPILE } from '../data/map';
 import { detail, Paint } from './models/paint';
 import { PALETTES } from './models/season';
 import { mapSpace } from './models/shape';
@@ -101,8 +101,8 @@ export function groundPaint(season: SeasonId): DataTexture[] {
   g.lineWidth = 0.4 * S;
   g.strokeStyle = look.track[1];
   for (const t of tracks) if (!t.paved) strokeTrack(g, t.points, px);
-  // Tierra pisada en el curro y en la fraga
-  for (const [x, z, r] of [[CURRO.x, CURRO.z, CURRO.radius], [CURRO.x, CURRO.z + CURRO.radius + 2, 5], [FRAGA.x - 1, FRAGA.z + 9.5, 4]]) {
+  // Tierra pisada en el curro y junto a la leñera
+  for (const [x, z, r] of [[CURRO.x, CURRO.z, CURRO.radius], [CURRO.x, CURRO.z + CURRO.radius + 2, 5], [WOODPILE.x, WOODPILE.z, 2.6]]) {
     blot(x, z, r + 0.6, look.track[1]);
     blot(x, z, r, look.track[2]);
   }

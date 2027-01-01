@@ -1,4 +1,4 @@
-import { Group, Object3D } from 'three';
+import { Group } from 'three';
 import { ageOf, isAdult, isFoal } from '../core/genetics';
 import { Save } from '../core/models';
 import { corners, perimeter, Spot } from '../data/map';
@@ -88,11 +88,6 @@ export class Herds {
     this.strays = s.escape ? perimeter(s.parcels).find((e) => e.id === s.escape!.edge) : undefined;
   }
   private strays?: ReturnType<typeof perimeter>[number];
-
-  /** Modelos en los que se puede pinchar */
-  get targets(): Object3D[] {
-    return this.walkers.map((w) => w.model.root);
-  }
 
   centerOf(herd: number): Spot {
     const lead = this.groups.find((g) => g.id === herd)?.stallion;

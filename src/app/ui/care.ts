@@ -8,7 +8,7 @@ import { PARCEL_FEEDS, PARCELS, perimeter } from '../data/map';
 import { GameService } from '../engine/game.service';
 import { Sheet } from './sheet';
 
-/** Sanidad, comida, vallas, ampliación y madera: todo lo que se paga o se cobra en el monte */
+/** Sanidad, comida, vallas, y ampliación: todo lo que se paga en el monte */
 @Component({
   selector: 'app-care',
   imports: [Sheet],
@@ -18,7 +18,6 @@ import { Sheet } from './sheet';
       <section class="gorse"><div><h3>Toxo</h3><p>Lo ramonean cuando la hierba no llega, y rebrota sobre todo en primavera.</p>
         @for (g of gorse(); track g.name) { <p>{{ g.name }}: queda un {{ g.left }} %</p><i><b [style.width.%]="g.left" [class.low]="g.left < 20" [class.mid]="g.left >= 20 && g.left < 45"></b></i> }</div></section>
       <section><div><h3>Desparasitar</h3><p>Hace {{ s().day - s().dewormed }} jornadas. Toca cada {{ every }}; la Rapa también cuenta.</p></div><button [disabled]="s().money < dewormCost()" (click)="run(deworm, 'Cabaña desparasitada.')">Desparasitar<small>{{ dewormCost() }} €</small></button></section>
-      <section><div><h3>Madera</h3><p>{{ wood() ? 'Hay troncos apilados en la fraga.' : 'No hay troncos. En la fraga se talan.' }} {{ state.season().wood > 1 ? 'La leña está cara.' : '' }}</p></div><button [disabled]="!wood()" (click)="sellWood()">Vender<small>{{ wood() }} €</small></button></section>
       <section><div><h3>Ronda del vecino</h3><p>Mira vallas y manadas por ti esta jornada.</p></div><button [disabled]="s().money < cost.neighbour || done()" (click)="hire()">{{ done() ? 'Hecha' : 'Encargar' }}<small>{{ cost.neighbour }} €</small></button></section>
       <h3>Vallas</h3>
       @for (e of edges(); track e.id) {
@@ -51,7 +50,6 @@ export class CarePanel {
   protected readonly deworm = rules.deworm;
   protected readonly s = this.state.save;
   protected readonly dewormCost = computed(() => this.s().horses.length * rules.COST.deworm);
-  protected readonly wood = computed(() => rules.woodValue(this.s()));
   protected readonly next = computed(() => PARCELS[this.s().parcels]);
   protected readonly done = computed(() => this.game.round().done >= this.game.round().total);
   protected readonly food = computed(() => {
@@ -90,11 +88,5 @@ export class CarePanel {
 
   protected hire(): void {
     this.game.hire();
-  }
-
-  protected sellWood(): void {
-    const got = this.state.change(rules.sellWood);
-    this.audio.play('moneda');
-    this.toast.show(`Madera vendida: +${got} €.`);
   }
 }

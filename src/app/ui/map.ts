@@ -77,7 +77,7 @@ export class Chart {
       <app-chart [big]="true" />
       <nav>
         <button (click)="game.travel('curro')">Curro</button>
-        <button (click)="game.enterWood()">Fraga</button>
+        <button (click)="game.travel('fraga')">Fraga</button>
         <button (click)="game.travel('cumbre')">Alto de Xesteiras, 715 m</button>
         @for (p of parcels(); track p.i) { <button (click)="game.travel(p.i)">{{ p.name }}</button> }
       </nav>

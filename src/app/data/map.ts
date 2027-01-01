@@ -14,7 +14,9 @@ export const EDGE = 156;
 export const CURRO = { x: 60.8, z: -101.5, radius: 8, /** Hacia dónde mira la entrada (z crece al sur) */ gate: Math.PI * 0.03 };
 /** Cumbre de Xesteiras, 715 m, con su radar meteorológico */
 export const SUMMIT: Spot = { x: -63.2, z: 88 };
-export const FRAGA = { x: 138, z: -130, radius: 12 };
+/** Los rodales de madera, en dos filas */
+export const FRAGA = { x: 134, z: -137, radius: 17 };
+export const WOODPILE: Spot = { x: 124, z: -123 };
 export const HOME: Spot & { yaw: number } = { x: 46.5, z: -88, yaw: 0.4 };
 
 /** Nombres reales de parajes de alrededor, para el mapa */
@@ -103,26 +105,27 @@ export function perimeter(n: number): FenceEdge[] {
   return [...sides.values()].filter((e): e is FenceEdge => !!e);
 }
 
-/** Árboles de la fraga que se pueden talar, alrededor de su centro */
-export const TREES: (Spot & { kind: Species })[] = [
-  [-8, -6, 'eucalipto'], [-4.5, -8.5, 'pino'], [0, -9.5, 'eucalipto'], [4.5, -8, 'carballo'], [8.5, -5.5, 'eucalipto'], [-10, -1, 'carballo'], [-5, -3, 'eucalipto'],
-  [0, -4.5, 'pino'], [5, -2.5, 'eucalipto'], [10, 0, 'pino'], [-8, 4, 'pino'], [-2.5, 1, 'carballo'], [3, 3, 'eucalipto'], [8, 5, 'carballo'], [-4, 7, 'eucalipto'], [2.5, 8, 'pino'],
-].map(([x, z, kind]) => ({ x: FRAGA.x + (x as number), z: FRAGA.z + (z as number), kind: kind as Species }));
+/** Medio lado de cada rodal */
+const STAND = { x: 5.6, z: 5.2 };
+/** Centro de cada rodal */
+export const STANDS: Spot[] = [-6.2, 6.2].flatMap((z) => [-13, 0, 13].map((x) => ({ x: FRAGA.x + x, z: FRAGA.z + z })));
+export const inStand = (x: number, z: number, margin = 0) => STANDS.some((s) => Math.abs(x - s.x) < STAND.x + margin && Math.abs(z - s.z) < STAND.z + margin);
 
 export interface SpeciesDef {
   name: string;
-  /** Golpes que aguanta adulto */
-  hits: number;
-  logs: number;
-  price: number;
-  /** Probabilidad de subir de fase cada jornada */
-  grow: number;
+  /** Años hasta que se puede cortar */
+  years: number;
+  /** Lo que se paga un rodal recién maduro */
+  value: number;
+  /** Lo que gana cada año de más, en tanto por uno, y cuántos años sigue ganando */
+  gain: number;
+  late: number;
+  /** Lo que cuesta plantar un rodal */
+  cost: number;
 }
 export const SPECIES: Record<Species, SpeciesDef> = {
-  eucalipto: { name: 'Eucalipto', hits: 3, logs: 2, price: 4, grow: 0.22 },
-  pino: { name: 'Pino', hits: 4, logs: 3, price: 4.5, grow: 0.16 },
-  carballo: { name: 'Carballo', hits: 6, logs: 5, price: 6, grow: 0.1 },
+  eucalipto: { name: 'Eucalipto', years: 3, value: 260, gain: 0.08, late: 3, cost: 25 },
+  pino: { name: 'Pino', years: 5, value: 520, gain: 0.1, late: 5, cost: 40 },
+  carballo: { name: 'Carballo', years: 9, value: 1250, gain: 0.12, late: 10, cost: 80 },
 };
 export const SPECIES_IDS: Species[] = ['eucalipto', 'pino', 'carballo'];
-/** Golpes de hacha por jornada */
-export const ENERGY = 14;

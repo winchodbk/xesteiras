@@ -1,5 +1,5 @@
 import { Group } from 'three';
-import { CURRO, EDGE, FenceEdge, FRAGA, HOME, Spot, SUMMIT } from '../data/map';
+import { CURRO, EDGE, FenceEdge, HOME, Spot, SUMMIT, WOODPILE } from '../data/map';
 import { Obstacle, obstaclesNear } from './flora';
 import { JeepModel, jeepModel, WHEEL_R, WHEELS } from './models/jeep';
 import { Gate, GATE_HALF } from './models/scenery';
@@ -29,7 +29,7 @@ export interface Barrier {
 }
 
 const BIG: Obstacle[] = [
-  { x: SUMMIT.x - 0.6, z: SUMMIT.z, r: 1 }, { x: SUMMIT.x + 2.2, z: SUMMIT.z + 0.8, r: 1.6 }, { x: FRAGA.x - 5, z: FRAGA.z + 11, r: 1.5 },
+  { x: SUMMIT.x - 0.6, z: SUMMIT.z, r: 1 }, { x: SUMMIT.x + 2.2, z: SUMMIT.z + 0.8, r: 1.6 }, { ...WOODPILE, r: 1.5 },
 ];
 
 /** El todoterreno. Lento y con peso: las cuestas frenan, las bajadas empujan y de lado se resbala. */
@@ -47,6 +47,8 @@ export class Jeep {
   /** Lo fuerte del último golpe, para que suene; se pone a 0 al leerlo */
   bump = 0;
   barriers: Barrier[] = [];
+  /** Troncos de los rodales, que cambian con lo plantado */
+  trunks: Obstacle[] = [];
   private vx = 0;
   private vz = 0;
   private wheel = 0;
@@ -150,7 +152,7 @@ export class Jeep {
       if (Math.abs(this[axis]) <= EDGE) continue;
       this.hit(-Math.sign(this[axis]) * Number(axis === 'x'), -Math.sign(this[axis]) * Number(axis === 'z'), Math.abs(this[axis]) - EDGE);
     }
-    for (const o of [...obstaclesNear(this.x, this.z), ...BIG]) {
+    for (const o of [...obstaclesNear(this.x, this.z), ...BIG, ...this.trunks]) {
       const dx = this.x - o.x;
       const dz = this.z - o.z;
       const d = Math.hypot(dx, dz) || 0.01;

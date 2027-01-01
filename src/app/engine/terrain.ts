@@ -1,5 +1,5 @@
 import { Cover, coverOf } from '../data/cover';
-import { corners, CURRO, EDGE, FRAGA, HALF, HOME, PARCELS, Spot, SUMMIT } from '../data/map';
+import { corners, CURRO, EDGE, HALF, HOME, inStand, PARCELS, Spot, SUMMIT } from '../data/map';
 import { RELIEF, TRACKS } from '../data/relief';
 
 /** Lado de cada casilla del suelo, y casillas por lado */
@@ -95,7 +95,6 @@ for (const t of tracks) {
 
 const FLATS = [
   { ...CURRO, r: 11, soft: 22, y: relief(CURRO.x, CURRO.z) },
-  { ...FRAGA, r: 13, soft: 26, y: relief(FRAGA.x, FRAGA.z) },
   { ...SUMMIT, r: 5, soft: 10, y: relief(SUMMIT.x, SUMMIT.z) },
 ];
 
@@ -204,6 +203,7 @@ export const LAND_KINDS: Land[] = ['monte', 'toxo', 'helecho', 'roza', 'prado', 
 
 function survey(x: number, z: number): Land {
   if (Math.hypot(x - CURRO.x, z - CURRO.z) < 20) return 'pasto';
+  if (inStand(x, z, 1.5)) return 'monte';
   // Lindes deshilachadas: nada crece en línea recta
   const real = coverOf(x + ripple(x * 6, z * 6) * 1.6, z + ripple(z * 6 + 40, x * 6) * 1.6);
   if (!inParcels(x, z)) return real;
