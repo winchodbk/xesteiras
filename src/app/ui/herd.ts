@@ -3,7 +3,7 @@ import { AudioService } from '../core/audio.service';
 import { GameStateService } from '../core/game-state.service';
 import { ageOf, coat, coatOdds, isAdult, isFoal, kinship, TOO_CLOSE } from '../core/genetics';
 import { Horse } from '../core/models';
-import { DEALER, horseById, isStallion, moveHorse, sell, setStallion, valueOf } from '../core/rules';
+import { DEALER, horseById, isStallion, MARES_PER_MALE, moveHorse, pairs, sell, setStallion, siresOf, valueOf } from '../core/rules';
 import { ToastService } from '../core/toast.service';
 import { YEAR } from '../data/calendar';
 import { COATS } from '../data/coats';
@@ -56,11 +56,12 @@ export function ageText(h: Horse, day: number): string {
     } @else {
       <app-sheet heading="Manadas" [note]="state.horses().length + ' caballos en ' + herds().length + (herds().length === 1 ? ' manada' : ' manadas')" (closed)="game.close()">
         @for (m of herds(); track m.id) {
-          <h3>{{ m.name }} <small>{{ m.stallion ? 'manda ' + m.stallion.name : 'sin macho' }}</small></h3>
-          @if (m.close) { <p class="warn">{{ m.close }} {{ m.close === 1 ? 'yegua es hija o hermana' : 'yeguas son hijas o hermanas' }} de {{ m.stallion?.name }}. Cambia de macho antes del verano.</p> }
+          <h3>{{ m.name }} <small>{{ m.stallion ? 'manda ' + m.stallion.name : 'sin macho' }} · {{ m.mares }} {{ m.mares === 1 ? 'yegua' : 'yeguas' }} para {{ m.sires.length }} {{ m.sires.length === 1 ? 'macho' : 'machos' }}</small></h3>
+          @if (m.stallion && m.left) { <p class="warn">{{ m.left }} se {{ m.left === 1 ? 'quedará' : 'quedarán' }} sin cubrir: hace falta un macho adulto por cada {{ perMale }} yeguas.</p> }
+          @if (m.close) { <p class="warn">{{ m.close }} {{ m.close === 1 ? 'yegua es hija o hermana' : 'yeguas son hijas o hermanas' }} del macho que {{ m.close === 1 ? 'la' : 'las' }} cubre. Cámbialo antes del verano.</p> }
           <div class="grid">
             @for (h of m.horses; track h.id) {
-              <button (click)="game.selected.set(h.id)"><app-portrait [horse]="h" /><span><b>{{ h.name }}{{ h.id === m.stallion?.id ? ' ♛' : h.sex === 'M' ? ' ♂' : ' ♀' }}</b><app-stars [horse]="h" /><small>{{ coatName(h) }}{{ h.due !== null ? ' · preñada' : '' }}</small></span></button>
+              <button (click)="game.selected.set(h.id)"><app-portrait [horse]="h" /><span><b>{{ h.name }}{{ h.id === m.stallion?.id ? ' ♛' : m.sires.includes(h.id) ? ' ♂ cubre' : h.sex === 'M' ? ' ♂' : ' ♀' }}</b><app-stars [horse]="h" /><small>{{ coatName(h) }}{{ h.due !== null ? ' · preñada' : '' }}</small></span></button>
             }
           </div>
         }
@@ -86,6 +87,7 @@ export class HerdPanel {
   private readonly toast = inject(ToastService);
   private readonly audio = inject(AudioService);
   protected readonly sure = signal(false);
+  protected readonly perMale = MARES_PER_MALE;
 
   protected readonly horse = computed(() => this.state.horses().find((h) => h.id === this.game.selected()));
   protected readonly herds = computed(() => {
@@ -93,8 +95,9 @@ export class HerdPanel {
     return s.herds.map((m) => {
       const stallion = horseById(s, m.stallion);
       const horses = this.state.horses().filter((h) => h.herd === m.id).sort((a, b) => Number(b.id === m.stallion) - Number(a.id === m.stallion) || a.born - b.born);
-      const close = horses.filter((h) => h.sex === 'F' && ageOf(h, s.day) > YEAR && kinship(h, stallion) >= TOO_CLOSE).length;
-      return { id: m.id, name: PARCELS[m.parcel].name, stallion, horses, close };
+      const couples = pairs(s, m);
+      const close = couples.filter(({ mare, sire }) => sire && kinship(mare, sire) >= TOO_CLOSE).length;
+      return { id: m.id, name: PARCELS[m.parcel].name, stallion, horses, close, mares: couples.length, left: couples.filter((c) => !c.sire).length, sires: siresOf(s, m).map((h) => h.id) };
     });
   });
   protected readonly card = computed(() => {
@@ -103,7 +106,10 @@ export class HerdPanel {
     const leads = isStallion(s, h);
     const adult = isAdult(h, s.day);
     const name = (id: number | null) => (id === null ? 'del monte' : (horseById(s, id)?.name ?? 'ya no está'));
-    const boss = h.sex === 'F' ? horseById(s, s.herds.find((m) => m.id === h.herd)?.stallion ?? null) : undefined;
+    const herd = s.herds.find((m) => m.id === h.herd);
+    const couple = herd && pairs(s, herd).find((c) => c.mare.id === h.id);
+    // Las que aún no crían se miran con el que manda
+    const boss = h.sex === 'F' ? (couple ? couple.sire ?? undefined : horseById(s, herd?.stallion ?? null)) : undefined;
     return {
       line: ageText(h, s.day), coat: coat(h).name, rare: coat(h).rare, leads, adult, sire: name(h.sire), dam: name(h.dam),
       role: leads ? `Manda en ${PARCELS[s.herds.find((m) => m.stallion === h.id)!.parcel].name}` : `Pasta en ${PARCELS[s.herds.find((m) => m.id === h.herd)?.parcel ?? 0].name}`,

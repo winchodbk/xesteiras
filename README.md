@@ -44,7 +44,8 @@ Todo está en `data/` y `core/`, con nombre propio, para poder afinarlo.
 
 **Calendario**
 - Partos: primavera, jornadas 2 a 7. Monta: verano 1. A Rapa: verano 5, porque el curro de Xesteiras es el segundo fin de semana de agosto.
-- Se cría desde los 2 años. Una yegua en buen estado queda preñada cerca del 90 % de las veces; menos si pasa de 14 años o si el macho tiene más de 12 yeguas.
+- Se cría desde los 2 años. Una yegua en buen estado queda preñada cerca del 90 % de las veces; menos si pasa de 14 años. No cría si no hay macho para ella: hace falta uno adulto por cada 20 yeguas. Con más, ayudan al que manda los mejores adultos de su manada, y a cada yegua le toca el menos pariente.
+- Los potros salen mitad machos, mitad hembras.
 
 **Estrellas y genética**
 - Cada caballo tiene una *casta* de 0 a 100. Estrellas: 2 desde 30, 3 desde 50, 4 desde 68 y 5 desde 84.

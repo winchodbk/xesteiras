@@ -2,8 +2,8 @@ import { COVER, daysToRapa, FOALING, RAPA, seasonIndex, seasonOf, TIMBER, YEAR, 
 import { coatOf, COATS, FAIR } from '../data/coats';
 import { GORSE_FEEDS, GRASS_FEEDS, PARCELS, perimeter, SPECIES } from '../data/map';
 import { MILESTONES } from '../data/milestones';
-import { ageOf, between, breed, clamp, isAdult, kinship, makeHorse, starsOf, TOO_CLOSE, wildGenes } from './genetics';
-import { FenceState, Horse, LogEntry, Offer, Save, Species, Stand, Weather } from './models';
+import { ADULT, ageOf, between, breed, clamp, isAdult, kinship, makeHorse, starsOf, TOO_CLOSE, wildGenes } from './genetics';
+import { FenceState, Herd, Horse, LogEntry, Offer, Save, Species, Stand, Weather } from './models';
 
 /** Por debajo de esto la valla puede ceder */
 export const WEAK = 45;
@@ -22,8 +22,39 @@ export const note = (s: Save, text: string, tone: LogEntry['tone'] = 'info') => 
 };
 export const horseById = (s: Save, id: number | null) => s.horses.find((h) => h.id === id);
 export const isStallion = (s: Save, h: Horse) => s.herds.some((m) => m.stallion === h.id);
-/** Machos adultos que no mandan en ninguna manada: riñen y empujan la valla */
-export const spareMales = (s: Save) => s.horses.filter((h) => h.sex === 'M' && isAdult(h, s.day) && !isStallion(s, h));
+/** Yeguas que puede cubrir cada macho adulto */
+export const MARES_PER_MALE = 20;
+
+/** Yeguas de una manada que ya serán fértiles en la próxima monta */
+function fertile(s: Save, herd: number): Horse[] {
+  const wait = (COVER - (s.day % YEAR) + YEAR) % YEAR;
+  return s.horses.filter((h) => h.herd === herd && h.sex === 'F' && ageOf(h, s.day) + wait >= ADULT);
+}
+
+/** Machos que cubren en una manada: el que manda y, si pasa de 20 yeguas, los mejores adultos que haya con él */
+export function siresOf(s: Save, herd: Herd): Horse[] {
+  const boss = horseById(s, herd.stallion);
+  if (!boss) return [];
+  const extra = Math.ceil(fertile(s, herd.id).length / MARES_PER_MALE) - 1;
+  const others = s.horses.filter((h) => h.herd === herd.id && h.sex === 'M' && isAdult(h, s.day) && !isStallion(s, h));
+  return [boss, ...others.sort((a, b) => b.casta - a.casta).slice(0, Math.max(0, extra))];
+}
+
+/** Qué macho cubrirá a cada yegua: el menos pariente que tenga sitio. Las que sobran se quedan sin él. */
+export function pairs(s: Save, herd: Herd): { mare: Horse; sire: Horse | null }[] {
+  const males = siresOf(s, herd).map((sire) => ({ sire, n: 0 }));
+  return fertile(s, herd.id).map((mare) => {
+    const free = males.filter((m) => m.n < MARES_PER_MALE).sort((a, b) => kinship(mare, a.sire) - kinship(mare, b.sire) || a.n - b.n)[0];
+    if (free) free.n++;
+    return { mare, sire: free?.sire ?? null };
+  });
+}
+
+/** Machos adultos que no cubren en ninguna manada: riñen y empujan la valla */
+export function spareMales(s: Save): Horse[] {
+  const busy = new Set(s.herds.flatMap((m) => siresOf(s, m)).map((h) => h.id));
+  return s.horses.filter((h) => h.sex === 'M' && isAdult(h, s.day) && !busy.has(h.id));
+}
 
 /** Lo que come un caballo frente a un adulto */
 const mouth = (s: Save, h: Horse) => (ageOf(h, s.day) < YEAR / 2 ? 0.4 : ageOf(h, s.day) < YEAR ? 0.7 : 1);
@@ -47,8 +78,7 @@ export function valueOf(s: Save, h: Horse): number {
 
 /** Yeguas que su macho no debería cubrir en la próxima monta */
 export function closeMares(s: Save): Horse[] {
-  const wait = (COVER - (s.day % YEAR) + YEAR) % YEAR;
-  return s.horses.filter((h) => h.sex === 'F' && ageOf(h, s.day) + wait >= YEAR * 2 && kinship(h, horseById(s, s.herds.find((m) => m.id === h.herd)?.stallion ?? null)) >= TOO_CLOSE);
+  return s.herds.flatMap((m) => pairs(s, m)).filter(({ mare, sire }) => sire && kinship(mare, sire) >= TOO_CLOSE).map(({ mare }) => mare);
 }
 
 /** Gasta aunque no haya: solo para lo que no se puede aplazar. El resto pasa por canPay. */
@@ -176,13 +206,15 @@ function foaling(s: Save): void {
 function cover(s: Save): void {
   let covered = 0;
   let close = 0;
+  let alone = 0;
   for (const herd of s.herds) {
-    const sire = horseById(s, herd.stallion);
-    if (!sire) continue;
-    const mares = s.horses.filter((h) => h.herd === herd.id && h.sex === 'F' && isAdult(h, s.day));
-    for (const mare of mares) {
+    for (const { mare, sire } of pairs(s, herd)) {
+      if (!sire) {
+        alone++;
+        continue;
+      }
       const age = ageOf(mare, s.day) / YEAR;
-      const odds = 0.55 + mare.condition / 250 - Math.max(0, mares.length - 12) * 0.03 - Math.max(0, age - 14) * 0.1;
+      const odds = 0.55 + mare.condition / 250 - Math.max(0, age - 14) * 0.1;
       if (Math.random() > odds) continue;
       covered++;
       if (kinship(mare, sire) >= TOO_CLOSE) close++;
@@ -191,6 +223,7 @@ function cover(s: Save): void {
     }
   }
   note(s, `Monta: ${covered} ${covered === 1 ? 'yegua cubierta' : 'yeguas cubiertas'} para la primavera.`, 'bien');
+  if (alone) note(s, `${alone} sin cubrir por falta de machos: hace falta uno adulto por cada ${MARES_PER_MALE}.`, 'mal');
   if (close) note(s, `${close} de ellas con un macho de su sangre. Saldrán potros más flojos.`, 'mal');
 }
 
@@ -503,6 +536,8 @@ export function alertsOf(s: Save): Alert[] {
   const thin = s.horses.filter((h) => h.condition < 40).length;
   if (thin) add('carnes', s.horses.some((h) => h.condition < 20), `${thin} flacos`, 'Dales hierba seca, desparasita o aligera la cabaña.');
   const alone = s.herds.filter((m) => m.stallion === null).length;
+  const left = s.herds.filter((m) => m.stallion !== null).reduce((n, m) => n + pairs(s, m).filter((p) => !p.sire).length, 0);
+  if (!alone && left) add('macho', false, `Faltan machos: ${left} sin cubrir`, `Hace falta un macho adulto por cada ${MARES_PER_MALE} yeguas. Trae otro a esa manada.`);
   if (alone) add('macho', false, 'Manada sin macho', 'Sin macho no habrá potros. Búscale uno.');
   if (s.timber && s.woods.some(isRipe)) add('madera', false, 'Espera el maderista', 'Compra los rodales maduros hasta que acabe el otoño.');
   const spare = spareMales(s).length;
