@@ -1,5 +1,5 @@
-import { CanvasTexture, ConeGeometry, Group, Mesh } from 'three';
-import { CURRO, FenceEdge, Spot, SUMMIT, WOODPILE } from '../../data/map';
+import { CanvasTexture, ConeGeometry, Group, IcosahedronGeometry, Mesh } from 'three';
+import { cliff, CURRO, FenceEdge, Spot, SUMMIT, WOODPILE } from '../../data/map';
 import { dice, ground } from '../terrain';
 import { bake, Shape } from './shape';
 
@@ -128,6 +128,18 @@ function rail(s: Shape, p: Spot, q: Spot, w: number, h: number, color: string, h
   const y2 = ground(q.x, q.z);
   const flat = Math.hypot(q.x - p.x, q.z - p.z);
   s.box(w, h, Math.hypot(flat, y2 - y1), color, (p.x + q.x) / 2, (y1 + y2) / 2 + high, (p.z + q.z) / 2, r, { ry: Math.atan2(q.x - p.x, q.z - p.z), rx: -Math.atan2(y2 - y1, flat), order: 'YXZ' });
+}
+
+/** Peñas del risco: aquí no hizo falta valla */
+export function cliffModel(): Mesh {
+  const s = new Shape();
+  const rnd = dice(11);
+  for (const p of pace(cliff, 1.5)) {
+    const [x, z] = [p.x + (rnd() - 0.5) * 0.8, p.z + (rnd() - 0.5) * 0.8];
+    const size = 0.9 + rnd() * 0.7;
+    s.add(new IcosahedronGeometry(size, 0), STONE[Math.floor(rnd() * 4)], x, ground(x, z) + size * 0.2, z, { sy: 0.8 + rnd() * 0.5, ry: rnd() * 6 });
+  }
+  return s.mesh();
 }
 
 /** Estacas y alambre de un tramo del cercado. Cuanto peor está, más torcido. */

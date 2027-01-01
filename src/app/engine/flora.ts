@@ -1,7 +1,7 @@
 import { BufferGeometry, ConeGeometry, Group, IcosahedronGeometry, InstancedMesh, Object3D, OctahedronGeometry } from 'three';
 import { SeasonId, Species } from '../core/models';
 import { HOUSES } from '../data/cover';
-import { inside, CURRO, HALF, HOME, inStand, outline, PARCELS, Spot, SUMMIT, WOODPILE } from '../data/map';
+import { inside, CURRO, HALF, HOME, inStand, MID, outline, PARCELS, reach, Spot, SUMMIT, WOODPILE } from '../data/map';
 import { detail, Leafy, Paint } from './models/paint';
 import { Palette, PALETTES } from './models/season';
 import { Shape } from './models/shape';
@@ -59,7 +59,7 @@ interface Plant extends Spot {
 }
 
 /** Las casas que no pisan una pista */
-export const houses = HOUSES.filter((h) => trackGap(h.x, h.z) > 2.6);
+export const houses = HOUSES.filter((h) => reach(h) < HALF - 4 && trackGap(h.x, h.z) > 2.6);
 
 /** Dónde crece cada cosa. Los sitios no cambian con la estación. */
 const sites = (() => {
@@ -68,11 +68,11 @@ const sites = (() => {
     trackGap(x, z) > gap && Math.hypot(x - CURRO.x, z - CURRO.z) > 21 && Math.hypot(x - HOME.x, z - HOME.z) > 6 && Math.hypot(x - SUMMIT.x, z - SUMMIT.z) > 9 && !inStand(x, z, 2.2) && Math.hypot(x - WOODPILE.x, z - WOODPILE.z) > 4 && houses.every((h) => Math.hypot(x - h.x, z - h.z) > 4) && fenceGap(x, z) > gap - 1.5;
   /** Recorre el monte en cuadrícula, con cada punto movido al azar: reparte sin amontonar */
   const sow = (step: number, gap: number, put: (x: number, z: number) => void) => {
-    for (let x = step / 2 - HALF; x < HALF; x += step) {
-      for (let z = step / 2 - HALF; z < HALF; z += step) {
+    for (let x = MID.x + step / 2 - HALF; x < MID.x + HALF; x += step) {
+      for (let z = MID.z + step / 2 - HALF; z < MID.z + HALF; z += step) {
         const px = x + (rnd() - 0.5) * step * 0.65;
         const pz = z + (rnd() - 0.5) * step * 0.65;
-        if (Math.max(Math.abs(px), Math.abs(pz)) < HALF - 1 && clear(px, pz, gap)) put(px, pz);
+        if (reach({ x: px, z: pz }) < HALF - 1 && clear(px, pz, gap)) put(px, pz);
       }
     }
   };

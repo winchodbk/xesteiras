@@ -1,10 +1,10 @@
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh } from 'three';
 import { SeasonId } from '../core/models';
-import { CURRO, HALF, WOODPILE } from '../data/map';
+import { CURRO, HALF, MID, WOODPILE } from '../data/map';
 import { detail, Paint } from './models/paint';
 import { PALETTES } from './models/season';
 import { mapSpace } from './models/shape';
-import { CELL, CELLS, dice, heightAt, landAt, tracks } from './terrain';
+import { CELL, CELLS, dice, eastOf, heightAt, landAt, southOf, tracks } from './terrain';
 
 /** Losas por lado: la cámara solo pinta las que ve */
 const TILES = 8;
@@ -25,7 +25,7 @@ export function groundMesh(): { root: Group; materials: Paint[] } {
           const nx = heightAt(c - 1, r) - heightAt(c + 1, r);
           const nz = heightAt(c, r - 1) - heightAt(c, r + 1);
           const long = Math.hypot(nx, 2 * CELL, nz);
-          pos.push(c * CELL - HALF, heightAt(c, r), r * CELL - HALF);
+          pos.push(eastOf(c), heightAt(c, r), southOf(r));
           normal.push(nx / long, (2 * CELL) / long, nz / long);
           uv.push((c / CELLS) * 2 - Math.floor((tc * 2) / TILES), 1 - ((r / CELLS) * 2 - Math.floor((tr * 2) / TILES)));
         }
@@ -79,14 +79,16 @@ export function groundPaint(season: SeasonId): DataTexture[] {
     g.ellipse(px(x), px(z), r * S, r * S * (0.6 + rnd() * 0.4), rnd() * 3, 0, Math.PI * 2);
     g.fill();
   };
-  const any = () => (rnd() - 0.5) * HALF * 2;
+  const any = (mid: number) => mid + (rnd() - 0.5) * HALF * 2;
   g.fillStyle = look.grass;
   g.fillRect(0, 0, size, size);
+  // De aquí en adelante se pinta en coordenadas del monte
+  g.translate(-MID.x * S, -MID.z * S);
   // El color de cada sitio sale de lo que crece en él; primero una capa que lo cubre todo y luego manchas sueltas
-  for (let x = -HALF; x <= HALF; x += 2) for (let z = -HALF; z <= HALF; z += 2) blot(x, z, 2, look.lands[landAt(x, z)][0]);
+  for (let x = MID.x - HALF; x <= MID.x + HALF; x += 2) for (let z = MID.z - HALF; z <= MID.z + HALF; z += 2) blot(x, z, 2, look.lands[landAt(x, z)][0]);
   for (let i = 0; i < 16000; i++) {
-    const x = any();
-    const z = any();
+    const x = any(MID.x);
+    const z = any(MID.z);
     blot(x, z, 0.5 + rnd() ** 2 * 1.5, look.lands[landAt(x, z)][i % 3]);
   }
   g.lineCap = g.lineJoin = 'round';
@@ -107,8 +109,8 @@ export function groundPaint(season: SeasonId): DataTexture[] {
     blot(x, z, r, look.track[2]);
   }
   for (let i = 0; i < 15000; i++) {
-    const x = any();
-    const z = any();
+    const x = any(MID.x);
+    const z = any(MID.z);
     blot(x, z, 0.1 + rnd() * 0.16, i % 5 ? look.blots[i % 3] : look.motes[i % 3]);
   }
   const half = size / 2;

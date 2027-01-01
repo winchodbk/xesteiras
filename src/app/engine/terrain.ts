@@ -1,5 +1,5 @@
 import { Cover, coverOf } from '../data/cover';
-import { CURRO, EDGE, HALF, HOME, inside, inStand, outline, PARCELS, Spot, SUMMIT } from '../data/map';
+import { CURRO, EDGE, HALF, HOME, inside, inStand, MID, outline, PARCELS, reach, Spot, SUMMIT } from '../data/map';
 import { RELIEF, TRACKS } from '../data/relief';
 
 /** Lado de cada casilla del suelo, y casillas por lado */
@@ -40,8 +40,8 @@ const cubic = (a: number, b: number, c: number, d: number, t: number) => b + 0.5
 /** Altura del monte de verdad, sin pistas ni explanadas */
 function relief(x: number, z: number): number {
   const n = RELIEF.size;
-  const u = Math.min(n - 1.001, Math.max(0, ((x + 162.5) / 325) * (n - 1)));
-  const v = Math.min(n - 1.001, Math.max(0, ((z + 162.5) / 325) * (n - 1)));
+  const u = Math.min(n - 1.001, Math.max(0, ((x - MID.x + 162.5) / 325) * (n - 1)));
+  const v = Math.min(n - 1.001, Math.max(0, ((z - MID.z + 162.5) / 325) * (n - 1)));
   const i = Math.floor(u);
   const j = Math.floor(v);
   const at = (c: number, r: number) => samples[Math.min(n - 1, Math.max(0, r)) * n + Math.min(n - 1, Math.max(0, c))];
@@ -66,18 +66,22 @@ const gap = new Float32Array(N * N).fill(99);
 const paved = new Uint8Array(N * N);
 const nearX = new Float32Array(N * N);
 const nearZ = new Float32Array(N * N);
-const col = (x: number) => (x + HALF) / CELL;
+const col = (x: number) => (x - MID.x + HALF) / CELL;
+const row = (z: number) => (z - MID.z + HALF) / CELL;
+/** Sitio de un vértice de la malla */
+export const eastOf = (c: number) => c * CELL - HALF + MID.x;
+export const southOf = (r: number) => r * CELL - HALF + MID.z;
 for (const t of tracks) {
   t.points.forEach((b, k) => {
     if (!k) return;
     const a = t.points[k - 1];
     const long = (b.x - a.x) ** 2 + (b.z - a.z) ** 2 || 1;
-    const from = (p: number, q: number) => Math.max(0, Math.floor(col(Math.min(p, q) - REACH)));
-    const to = (p: number, q: number) => Math.min(N - 1, Math.ceil(col(Math.max(p, q) + REACH)));
-    for (let r = from(a.z, b.z); r <= to(a.z, b.z); r++) {
-      for (let c = from(a.x, b.x); c <= to(a.x, b.x); c++) {
-        const x = c * CELL - HALF;
-        const z = r * CELL - HALF;
+    const from = (at: typeof col, p: number, q: number) => Math.max(0, Math.floor(at(Math.min(p, q) - REACH)));
+    const to = (at: typeof col, p: number, q: number) => Math.min(N - 1, Math.ceil(at(Math.max(p, q) + REACH)));
+    for (let r = from(row, a.z, b.z); r <= to(row, a.z, b.z); r++) {
+      for (let c = from(col, a.x, b.x); c <= to(col, a.x, b.x); c++) {
+        const x = eastOf(c);
+        const z = southOf(r);
         const s = Math.min(1, Math.max(0, ((x - a.x) * (b.x - a.x) + (z - a.z) * (b.z - a.z)) / long));
         const px = a.x + (b.x - a.x) * s;
         const pz = a.z + (b.z - a.z) * s;
@@ -102,8 +106,8 @@ const heights = new Float32Array(N * N);
 for (let r = 0; r < N; r++) {
   for (let c = 0; c < N; c++) {
     const i = r * N + c;
-    const x = c * CELL - HALF;
-    const z = r * CELL - HALF;
+    const x = eastOf(c);
+    const z = southOf(r);
     // Baches campo a través; las pistas van lisas y cortan la ladera a nivel
     let y = relief(x, z) + ripple(x * 5.3, z * 5.3) * 0.16;
     if (gap[i] < 5) y += (relief(nearX[i], nearZ[i]) - 0.08 - y) * (1 - smoothstep(1.9, 4.6, gap[i]));
@@ -120,7 +124,7 @@ export const heightAt = (c: number, r: number) => heights[Math.min(N - 1, Math.m
 /** Altura exacta de la malla que se ve: cada casilla son dos triángulos */
 export function ground(x: number, z: number): number {
   const u = Math.min(CELLS - 0.001, Math.max(0, col(x)));
-  const v = Math.min(CELLS - 0.001, Math.max(0, col(z)));
+  const v = Math.min(CELLS - 0.001, Math.max(0, row(z)));
   const c = Math.floor(u);
   const r = Math.floor(v);
   const s = u - c;
@@ -138,7 +142,7 @@ export const altitude = (x: number, z: number) => Math.round(RELIEF.base + groun
 /** Distancia a la pista más cercana (como mucho, REACH) */
 export function trackGap(x: number, z: number): number {
   const u = Math.min(CELLS - 0.001, Math.max(0, col(x)));
-  const v = Math.min(CELLS - 0.001, Math.max(0, col(z)));
+  const v = Math.min(CELLS - 0.001, Math.max(0, row(z)));
   const i = Math.floor(v) * N + Math.floor(u);
   const s = u % 1;
   const t = v % 1;
@@ -147,7 +151,7 @@ export function trackGap(x: number, z: number): number {
 
 export type Surface = 'asfalto' | 'pista' | 'hierba' | 'matorral';
 export function surfaceAt(x: number, z: number): Surface {
-  if (trackGap(x, z) < 1.7) return paved[Math.round(col(z)) * N + Math.round(col(x))] ? 'asfalto' : 'pista';
+  if (trackGap(x, z) < 1.7) return paved[Math.round(row(z)) * N + Math.round(col(x))] ? 'asfalto' : 'pista';
   const land = landAt(x, z);
   return land === 'monte' || land === 'toxo' ? 'matorral' : 'hierba';
 }
@@ -162,7 +166,7 @@ export function nearestTrack(x: number, z: number): Spot & { yaw: number } {
       const s = Math.min(1, Math.max(0, ((x - a.x) * (b.x - a.x) + (z - a.z) * (b.z - a.z)) / ((b.x - a.x) ** 2 + (b.z - a.z) ** 2 || 1)));
       const p = { x: a.x + (b.x - a.x) * s, z: a.z + (b.z - a.z) * s };
       const d = Math.hypot(p.x - x, p.z - z);
-      if (d < best.d && Math.max(Math.abs(p.x), Math.abs(p.z)) < EDGE - 2) best = { ...p, yaw: Math.atan2(b.x - a.x, b.z - a.z), d };
+      if (d < best.d && reach(p) < EDGE - 2) best = { ...p, yaw: Math.atan2(b.x - a.x, b.z - a.z), d };
     });
   }
   return best;
@@ -236,6 +240,6 @@ function survey(x: number, z: number): Land {
   if (real === 'monte') return patch > 0.2 ? 'monte' : patch > -0.12 ? 'toxo' : 'pasto';
   return patch > (real === 'toxo' ? 0 : 0.25) ? 'toxo' : 'pasto';
 }
-const lands = Uint8Array.from({ length: N * N }, (_, i) => LAND_KINDS.indexOf(survey((i % N) * CELL - HALF, Math.floor(i / N) * CELL - HALF)));
-const cell = (v: number) => Math.min(N - 1, Math.max(0, Math.round(col(v))));
-export const landAt = (x: number, z: number): Land => LAND_KINDS[lands[cell(z) * N + cell(x)]];
+const lands = Uint8Array.from({ length: N * N }, (_, i) => LAND_KINDS.indexOf(survey(eastOf(i % N), southOf(Math.floor(i / N)))));
+const cell = (v: number) => Math.min(N - 1, Math.max(0, Math.round(v)));
+export const landAt = (x: number, z: number): Land => LAND_KINDS[lands[cell(row(z)) * N + cell(col(x))]];

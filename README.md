@@ -74,7 +74,9 @@ Todo está en `data/` y `core/`, con nombre propio, para poder afinarlo.
 - Con marca ajena se devuelve (gratificación y fama) o se queda uno con él (en la Rapa, 65 % de que lo reclamen, con multa). Sin marca es sangre nueva; a veces trae capa rara, mucha casta o viene preñada.
 
 **Vallas**
-- El cierre va siempre por el borde de una pista. Solo hay paso canadiense donde un camino entra en el cercado, y siempre atravesado. Lo calcula `python3 tools/bake-fences.py`: hay que volver a lanzarlo si cambian las pistas.
+- Con las cinco parcelas queda el cierre original, calcado de un croquis: los dos cortafuegos que se cruzan junto al curro, la pista de Mourigade y seis pasos canadienses. Al suroeste hay un risco que nunca llevó valla: no se revisa ni cede.
+- Cada parcela es una sección de ese cierre. Lo que aún no se ha cercado se separa con alambradas provisionales, que se quitan al cercar lo de detrás.
+- Lo calcula `python3 tools/bake-fences.py`, con los pasos donde una pista cruza la valla: hay que volver a lanzarlo si cambian las pistas.
 - Pierden entre 1 y 5 puntos por jornada, más con lluvia, en invierno, con sobrepasto o con machos de más. Por debajo de 45 pueden ceder.
 - Pasar cerca suma 9 puntos; reforzar cuesta 0,90 € por punto; la fuga, 90 € más 20 € por caballo y la jornada entera. Si no llega el dinero, se queda a deber.
 
@@ -123,5 +125,5 @@ Cada push a `master` o `main` compila y publica con `.github/workflows/pages.yml
 
 - Relieve: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), con datos de EU-DEM y SRTM.
 - Cubierta del suelo y casas: calcadas a mano de la ortofoto [PNOA](https://pnoa.ign.es), © Instituto Geográfico Nacional, CC BY 4.0. Dentro de los cercados se mezclan además claros de pasto.
-- Dos sendas que no están en OpenStreetMap, calcadas de la misma ortofoto.
-- Pistas: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL.
+- Nombres: nomenclátor y mapa topográfico del [IGN](https://www.ign.es), CC BY 4.0.
+- Pistas: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL. Dentro del cierre se han quitado las sendas por las que no pasa un coche.

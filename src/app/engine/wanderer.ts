@@ -1,7 +1,7 @@
 import { CircleGeometry, Group, Mesh, MeshBasicMaterial } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Save } from '../core/models';
-import { crosses, CURRO, entryFor, FenceEdge, perimeter, Spot } from '../data/map';
+import { cliff, crosses, CURRO, entryFor, FenceEdge, HALF, MID, perimeter, Spot } from '../data/map';
 import { obstaclesNear } from './flora';
 import { Walker } from './herds';
 import { HorseModel } from './models/horse';
@@ -104,10 +104,11 @@ export class Wanderer {
       this.spooks = 0;
     }
     // Para un caballo el paso canadiense también es valla
+    const pairs = (l: Spot[]) => l.slice(1).map((q, i): [Spot, Spot] => [l[i], q]);
     this.walls = perimeter(s.parcels).flatMap((e) => [
-      ...e.lines.flatMap((l) => l.slice(1).map((q, i): [Spot, Spot] => [l[i], q])),
+      ...e.lines.flatMap(pairs),
       ...e.gates.map((g): [Spot, Spot] => [{ x: g.x - Math.cos(g.yaw) * 2.5, z: g.z + Math.sin(g.yaw) * 2.5 }, { x: g.x + Math.cos(g.yaw) * 2.5, z: g.z - Math.sin(g.yaw) * 2.5 }]),
-    ]);
+    ]).concat(pairs(cliff));
     if (lost && lost.horse.id !== this.id) {
       if (this.model) this.root.remove(this.model.root);
       this.id = lost.horse.id;
@@ -370,8 +371,8 @@ export class Wanderer {
         p.z = q.z + ((p.z - q.z) / d) * clear;
       }
     }
-    p.x = Math.max(-160, Math.min(160, p.x));
-    p.z = Math.max(-160, Math.min(160, p.z));
+    p.x = Math.max(MID.x - HALF + 2, Math.min(MID.x + HALF - 2, p.x));
+    p.z = Math.max(MID.z - HALF + 2, Math.min(MID.z + HALF - 2, p.z));
     if (this.walls.some(([a, b]) => crosses(a, b, was, p))) Object.assign(p, { x: was.x, z: was.z });
   }
 

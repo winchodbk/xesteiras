@@ -1,5 +1,5 @@
 import { Group } from 'three';
-import { CURRO, EDGE, FenceEdge, HOME, Spot, SUMMIT, WOODPILE } from '../data/map';
+import { cliff, CURRO, EDGE, FenceEdge, HOME, MID, Spot, SUMMIT, WOODPILE } from '../data/map';
 import { Obstacle, obstaclesNear } from './flora';
 import { JeepModel, jeepModel, WHEEL_R, WHEELS } from './models/jeep';
 import { GATE_HALF } from './models/scenery';
@@ -144,8 +144,9 @@ export class Jeep {
 
   private collide(from: Spot): void {
     for (const axis of ['x', 'z'] as const) {
-      if (Math.abs(this[axis]) <= EDGE) continue;
-      this.hit(-Math.sign(this[axis]) * Number(axis === 'x'), -Math.sign(this[axis]) * Number(axis === 'z'), Math.abs(this[axis]) - EDGE);
+      const off = this[axis] - MID[axis];
+      if (Math.abs(off) <= EDGE) continue;
+      this.hit(-Math.sign(off) * Number(axis === 'x'), -Math.sign(off) * Number(axis === 'z'), Math.abs(off) - EDGE);
     }
     for (const o of [...obstaclesNear(this.x, this.z), ...BIG, ...this.trunks]) {
       const dx = this.x - o.x;
@@ -162,8 +163,8 @@ export class Jeep {
       const out = Math.hypot(from.x - CURRO.x, from.z - CURRO.z) > CURRO.radius ? 1 : -1;
       this.hit((dx / d) * out, (dz / d) * out, BODY + 0.4 - (d - CURRO.radius) * out);
     }
-    // Vallas: se pasa solo por los pasos canadienses
-    for (const { lines } of this.barriers) for (const line of lines) for (let i = 1; i < line.length; i++) this.fence(line[i - 1], line[i], from);
+    // Vallas: se pasa solo por los pasos canadienses. El risco, por ningún lado.
+    for (const line of [...this.barriers.flatMap((e) => e.lines), cliff]) for (let i = 1; i < line.length; i++) this.fence(line[i - 1], line[i], from);
   }
 
   /** Choca con un trozo de valla y se queda en el lado del que venía */

@@ -6,7 +6,7 @@ import { Flora, flora, houses } from './flora';
 import { groundMesh, groundPaint } from './ground';
 import { Herds } from './herds';
 import { bake } from './models/shape';
-import { curroModel, fenceModel, houseModel, summitModel, woodpileModel } from './models/scenery';
+import { cliffModel, curroModel, fenceModel, houseModel, summitModel, woodpileModel } from './models/scenery';
 import { ground } from './terrain';
 import { Atmosphere } from './weather';
 
@@ -62,7 +62,7 @@ export class World {
   private time = 0;
 
   constructor() {
-    this.scene.add(this.soil.root, ...curroModel(), ...bake([wrap(summitModel(), woodpileModel())], 400), ...bake([wrap(...houses.map((h) => houseModel(h.x, h.z, h.turn)))], 60), this.herds.root, this.air.root, this.dynamic, this.ring);
+    this.scene.add(this.soil.root, ...curroModel(), ...bake([wrap(summitModel(), woodpileModel(), cliffModel())], 400), ...bake([wrap(...houses.map((h) => houseModel(h.x, h.z, h.turn)))], 60), this.herds.root, this.air.root, this.dynamic, this.ring);
     this.ring.visible = false;
     this.ring.renderOrder = 4;
   }
