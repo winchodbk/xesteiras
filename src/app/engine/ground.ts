@@ -4,7 +4,7 @@ import { CURRO, FRAGA, HALF } from '../data/map';
 import { detail, Paint } from './models/paint';
 import { PALETTES } from './models/season';
 import { mapSpace } from './models/shape';
-import { CELL, CELLS, dice, heightAt, inParcels, ripple, tracks } from './terrain';
+import { CELL, CELLS, dice, heightAt, landAt, tracks } from './terrain';
 
 /** Losas por lado: la cámara solo pinta las que ve */
 const TILES = 8;
@@ -82,12 +82,12 @@ export function groundPaint(season: SeasonId): DataTexture[] {
   const any = () => (rnd() - 0.5) * HALF * 2;
   g.fillStyle = look.grass;
   g.fillRect(0, 0, size, size);
-  for (let i = 0; i < 5200; i++) blot(any(), any(), 0.8 + rnd() ** 2 * 3.4, look.blots[i % 3]);
-  // Pasto más verde en las parcelas, con el borde deshilachado
-  for (let i = 0; i < 12000; i++) {
+  // El color de cada sitio sale de lo que crece en él; primero una capa que lo cubre todo y luego manchas sueltas
+  for (let x = -HALF; x <= HALF; x += 2) for (let z = -HALF; z <= HALF; z += 2) blot(x, z, 2, look.lands[landAt(x, z)][0]);
+  for (let i = 0; i < 16000; i++) {
     const x = any();
     const z = any();
-    if (inParcels(x, z, ripple(x * 3, z * 3) * 2) || Math.hypot(x - CURRO.x, z - CURRO.z) < 19) blot(x, z, 0.9 + rnd() * 1.5, i % 7 ? look.meadow : look.blots[i % 3]);
+    blot(x, z, 0.5 + rnd() ** 2 * 1.5, look.lands[landAt(x, z)][i % 3]);
   }
   g.lineCap = g.lineJoin = 'round';
   for (const [width, color] of [[4.1, look.track[0]], [3, look.track[1]], [2.2, look.track[2]]] as const) {

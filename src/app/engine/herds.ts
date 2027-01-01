@@ -3,7 +3,8 @@ import { ageOf, isAdult, isFoal } from '../core/genetics';
 import { Save } from '../core/models';
 import { corners, perimeter, Spot } from '../data/map';
 import { HorseModel } from './models/horse';
-import { ground, keepInside } from './terrain';
+import { bushes, obstaclesNear } from './flora';
+import { ground, keepInside, landAt } from './terrain';
 
 export interface Walker extends Spot {
   id: number;
@@ -15,6 +16,8 @@ export interface Walker extends Spot {
   goal: Spot;
   wait: number;
   grazing: boolean;
+  /** Mata de toxo de la que come */
+  bush: Spot | null;
   foal: boolean;
   male: boolean;
   dam: number | null;
@@ -40,11 +43,13 @@ export class Herds {
   readonly root = new Group();
   readonly walkers: Walker[] = [];
   private groups: Group_[] = [];
+  private gorse: number[] = [];
   /** Con quién se cruza cada caballo solo se mira de vez en cuando */
   private turn = 0;
 
   /** Pone al día los modelos con la partida */
   sync(s: Save): void {
+    this.gorse = s.gorse;
     this.groups = s.herds.map((m) => {
       const old = this.groups.find((g) => g.id === m.id);
       if (old) return Object.assign(old, { stallion: m.stallion });
@@ -66,7 +71,7 @@ export class Herds {
         const g = this.groups.find((o) => o.id === h.herd) ?? this.groups[0];
         const mother = foal ? this.walkers.find((o) => o.id === h.dam) : undefined;
         const at = mother ?? { x: g.x + (Math.random() - 0.5) * 14, z: g.z + (Math.random() - 0.5) * 14 };
-        w = { id: h.id, herd: h.herd, model: undefined as unknown as HorseModel, look: '', x: at.x + 1, z: at.z + 1, yaw: Math.random() * 6, speed: 0, goal: { x: at.x, z: at.z }, wait: Math.random() * 6, grazing: true, foal, male: false, dam: h.dam, stray: null, held: false };
+        w = { id: h.id, herd: h.herd, model: undefined as unknown as HorseModel, look: '', x: at.x + 1, z: at.z + 1, yaw: Math.random() * 6, speed: 0, goal: { x: at.x, z: at.z }, wait: Math.random() * 6, grazing: true, bush: null, foal, male: false, dam: h.dam, stray: null, held: false };
         this.walkers.push(w);
       }
       if (w.look !== look) {
@@ -122,7 +127,7 @@ export class Herds {
       const ahead = ground(w.x + Math.sin(w.yaw) * 0.6, w.z + Math.cos(w.yaw) * 0.6);
       root.position.set(w.x, y, w.z);
       root.rotation.y = w.yaw;
-      w.model.update(dt, w.speed, w.grazing, -Math.atan((ahead - y) / 0.6) * 0.8);
+      w.model.update(dt, w.speed, w.grazing, -Math.atan((ahead - y) / 0.6) * 0.8, !!w.bush);
     }
   }
 
@@ -134,6 +139,7 @@ export class Herds {
       const a = Math.atan2(w.x - scare.x, w.z - scare.z) + Math.sin(w.id) * 0.5;
       w.goal = { x: w.x + Math.sin(a) * 7, z: w.z + Math.cos(a) * 7 };
       w.wait = 2 + Math.random() * 2;
+      w.bush = null;
       fast = true;
     }
     w.wait -= dt;
@@ -142,23 +148,47 @@ export class Herds {
       // Las crías, pegadas a la madre; los machos sueltos, a cierta distancia del que manda
       const hub = mother ?? (w.stray && this.strays ? { x: (this.strays.a.x + this.strays.b.x) / 2 + this.strays.out.x * 13, z: (this.strays.a.z + this.strays.b.z) / 2 + this.strays.out.z * 13 } : g);
       const wide = mother ? 2 : w.id === g.stallion ? 3 : w.male ? 15 : 9;
-      const a = Math.random() * Math.PI * 2;
-      const r = (w.male ? 0.6 + Math.random() * 0.4 : Math.sqrt(Math.random())) * wide;
-      w.goal = { x: hub.x + Math.sin(a) * r, z: hub.z + Math.cos(a) * r };
+      // Mejor en un claro que entre los pinos
+      for (let tries = 0; tries < 4; tries++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = (w.male ? 0.6 + Math.random() * 0.4 : Math.sqrt(Math.random())) * wide;
+        w.goal = { x: hub.x + Math.sin(a) * r, z: hub.z + Math.cos(a) * r };
+        if (landAt(w.goal.x, w.goal.z) !== 'monte') break;
+      }
+      w.bush = null;
+      // Casi la mitad de las veces, a por una mata de toxo
+      if (!w.foal && !w.stray && Math.random() < 0.45) {
+        const list = bushes(g.parcel, this.gorse[g.parcel]).filter((b) => near(b, w.goal) < 5);
+        const b = list[Math.floor(Math.random() * list.length)];
+        if (b) {
+          const d = near(w, b) || 1;
+          const off = 0.95 + b.size * 0.45;
+          w.bush = b;
+          w.goal = { x: b.x + ((w.x - b.x) / d) * off, z: b.z + ((w.z - b.z) / d) * off };
+        }
+      }
       w.wait = mother ? 3 + Math.random() * 5 : 7 + Math.random() * 14;
     }
-    if (!w.stray) keepInside(corners(g.parcel), w.goal, 3);
+    if (!w.stray) keepInside(corners(g.parcel), w.goal, 2);
     const d = near(w, w.goal);
     const pace = d < 0.4 ? 0 : fast || d > 14 ? 4.6 : mother && d > 4 ? 3 : 0.9;
     w.speed += (pace - w.speed) * Math.min(1, dt * 3);
     if (pace) turnTo(w, Math.atan2(w.goal.x - w.x, w.goal.z - w.z), dt * (pace > 2 ? 6 : 2.5));
+    else if (w.bush) turnTo(w, Math.atan2(w.bush.x - w.x, w.bush.z - w.z), dt * 2.5);
     w.x += Math.sin(w.yaw) * w.speed * dt;
     w.z += Math.cos(w.yaw) * w.speed * dt;
     w.grazing = w.speed < 0.15 && Math.sin(w.wait + w.id) > -0.55;
     if ((this.turn + i) % 3 === 0) {
+      for (const o of obstaclesNear(w.x, w.z)) {
+        const gap = near(w, o) || 0.01;
+        const deep = o.r + 0.5 - gap;
+        if (deep <= 0) continue;
+        w.x += ((w.x - o.x) / gap) * deep;
+        w.z += ((w.z - o.z) / gap) * deep;
+      }
       for (const o of this.walkers) {
         const gap = near(w, o);
-        if (o === w || gap > 1.6 || gap < 0.01) continue;
+        if (o === w || gap > 1.35 || gap < 0.01) continue;
         w.x += ((w.x - o.x) / gap) * dt * 1.5;
         w.z += ((w.z - o.z) / gap) * dt * 1.5;
       }

@@ -27,10 +27,11 @@ export const LANDMARKS: (Spot & { name: string })[] = [
   { name: 'Fiáns', x: -58.3, z: -41.1 },
 ];
 
+/** Esquinas de las parcelas, puestas para que las pistas crucen cada linde pocas veces y lejos unas de otras */
 const NODES: [number, number][] = [
-  [2, -84], [52, -90], [108, -88], [140, -88],
-  [-4, -42], [50, -46], [106, -44], [146, -40],
-  [-8, 6], [48, 4], [100, 6],
+  [2, -72], [52, -90], [99, -88], [144, -91],
+  [-15, -25], [24, -31], [101, -25], [141, -25],
+  [-20, 22], [31, 16], [109, 19],
 ];
 
 export interface Parcel {
@@ -48,8 +49,11 @@ export const PARCELS: Parcel[] = [
   { name: 'Campos Longos', nodes: [2, 3, 7, 6], price: 2800 },
   { name: 'Tres Leguiñas', nodes: [4, 5, 9, 8], price: 4500 },
 ];
-/** Caballos adultos que mantiene cada parcela con hierba normal */
-export const PARCEL_FEEDS = 10.5;
+/** Caballos adultos que mantiene cada parcela: la hierba de un verano y lo que da el toxo, entero */
+export const GRASS_FEEDS = 8.5;
+export const GORSE_FEEDS = 4;
+/** Con el toxo a medio comer, que es lo normal */
+export const PARCEL_FEEDS = GRASS_FEEDS + GORSE_FEEDS / 2;
 
 const EDGE_NAMES: Record<string, string> = {
   '1-2': 'linde del curro', '2-6': 'linde de la Pedra da Auga', '5-6': 'linde del Foxo', '1-5': 'linde del Castelo',

@@ -15,6 +15,8 @@ import { Sheet } from './sheet';
   template: `
     <app-sheet heading="Cuidados" note="Pastan solos. Esto es para cuando conviene echar una mano." (closed)="game.close()">
       <section><div><h3>Hierba seca</h3><p>{{ food() }}</p></div><button [class.main]="s().feeding" [attr.aria-pressed]="s().feeding" (click)="feed()">{{ s().feeding ? 'Dejar de dar' : 'Dar cada jornada' }}<small>{{ s().horses.length * cost.hay }} € / jornada</small></button></section>
+      <section class="gorse"><div><h3>Toxo</h3><p>Lo ramonean cuando la hierba no llega, y rebrota sobre todo en primavera.</p>
+        @for (g of gorse(); track g.name) { <p>{{ g.name }}: queda un {{ g.left }} %</p><i><b [style.width.%]="g.left" [class.low]="g.left < 20" [class.mid]="g.left >= 20 && g.left < 45"></b></i> }</div></section>
       <section><div><h3>Desparasitar</h3><p>Hace {{ s().day - s().dewormed }} jornadas. Toca cada {{ every }}; la Rapa también cuenta.</p></div><button [disabled]="s().money < dewormCost()" (click)="run(deworm, 'Cabaña desparasitada.')">Desparasitar<small>{{ dewormCost() }} €</small></button></section>
       <section><div><h3>Madera</h3><p>{{ wood() ? 'Hay troncos apilados en la fraga.' : 'No hay troncos. En la fraga se talan.' }} {{ state.season().wood > 1 ? 'La leña está cara.' : '' }}</p></div><button [disabled]="!wood()" (click)="sellWood()">Vender<small>{{ wood() }} €</small></button></section>
       <section><div><h3>Ronda del vecino</h3><p>Mira vallas y manadas por ti esta jornada.</p></div><button [disabled]="s().money < cost.neighbour || done()" (click)="hire()">{{ done() ? 'Hecha' : 'Encargar' }}<small>{{ cost.neighbour }} €</small></button></section>
@@ -56,6 +58,7 @@ export class CarePanel {
     const { ratio } = this.state.grazing();
     return ratio > 1.2 ? 'Sobra pasto: engordan solos.' : ratio > 0.95 ? 'El monte da lo justo.' : ratio > 0.7 ? 'Falta hierba: van perdiendo carnes.' : 'El monte está pelado: adelgazan deprisa.';
   });
+  protected readonly gorse = computed(() => PARCELS.slice(0, this.s().parcels).map((p, i) => ({ name: p.name, left: Math.round(this.s().gorse[i]) })));
   protected readonly edges = computed(() =>
     perimeter(this.s().parcels).map((e) => {
       const f = this.s().fence[e.id];

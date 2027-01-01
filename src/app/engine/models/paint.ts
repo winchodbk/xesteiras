@@ -1,4 +1,4 @@
-import { MeshLambertMaterial, WebGLProgramParametersWithUniforms } from 'three';
+import { MeshLambertMaterial, Vector4, WebGLProgramParametersWithUniforms } from 'three';
 
 /** Nivel de detalle con el que se construye y se pinta: 0 bajo, 1 medio, 2 alto */
 export let detail: 0 | 1 | 2 = 1;
@@ -136,5 +136,29 @@ export class Paint extends MeshLambertMaterial {
 
   override customProgramCacheKey(): string {
     return detail === 2 ? 'completo' : 'barato';
+  }
+}
+
+/** Ventana por la que se ve lo que tapan los árboles: centro y radio en píxeles, y profundidad a partir de la que ya no se abre */
+export const peep = { value: new Vector4(0, 0, 1, 0) };
+
+/** Lo mismo para los árboles, que se deshacen en puntitos cuando se ponen delante de lo que sigue la cámara */
+export class Leafy extends Paint {
+  override onBeforeCompile(shader: WebGLProgramParametersWithUniforms): void {
+    super.onBeforeCompile(shader);
+    shader.uniforms['peep'] = peep;
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', /* glsl */ `
+uniform vec4 peep;
+void main() {
+  if (gl_FragCoord.z < peep.w) {
+    float away = distance(gl_FragCoord.xy, peep.xy) / peep.z;
+    float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+    if (grain > smoothstep(0.55, 1.0, away)) discard;
+  }
+`);
+  }
+
+  override customProgramCacheKey(): string {
+    return super.customProgramCacheKey() + '-hojas';
   }
 }

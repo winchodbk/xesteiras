@@ -18,7 +18,7 @@ import { SceneService, View } from './scene.service';
 import { altitude, ground, nearestTrack, Surface } from './terrain';
 import { Checkpoint, World } from './world';
 
-export type Panel = 'nada' | 'manada' | 'cuidados' | 'feria' | 'mapa' | 'cuaderno' | 'rapa' | 'fuga' | 'ayuda';
+export type Panel = 'nada' | 'manada' | 'cuidados' | 'feria' | 'mapa' | 'cuaderno' | 'ajustes' | 'rapa' | 'fuga' | 'ayuda';
 export type Mode = 'coche' | 'fraga' | 'rapa' | 'curro';
 
 const near = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -63,7 +63,7 @@ export class GameService {
   private night = -1;
   private turned = false;
   private lost = false;
-  private finger: (Spot & { since: number; moved: boolean }) | null = null;
+  private finger: (Spot & { since: number; moved: boolean; touch: boolean }) | null = null;
   private clock = 0;
   private dust = 0;
   private trip?: () => void;
@@ -100,7 +100,7 @@ export class GameService {
     }, { manualCleanup: true, injector: this.injector });
     const stopInput = this.input.listen(canvas, {
       key: (code) => this.key(code),
-      down: (x, z) => (this.finger = { x, z, since: performance.now(), moved: false }),
+      down: (x, z, touch) => (this.finger = { x, z, since: performance.now(), moved: false, touch }),
       drag: (x, z) => {
         if (!this.finger) return;
         if (Math.hypot(x - this.finger.x, z - this.finger.z) > 12) this.finger.moved = true;
@@ -115,7 +115,7 @@ export class GameService {
       zoom: (f) => this.view.zoomBy(f),
     });
     const stopLoop = this.view.start(canvas, level, (dt) => this.frame(dt), () => {
-      if (this.detail.relax()) this.toast.show('He bajado el nivel de detalle para que vaya fluido. Se cambia en el cuaderno, en Ajustes.');
+      if (this.detail.relax()) this.toast.show('He bajado el nivel de detalle para que vaya fluido. Se cambia en el botón de Calidad.');
     });
     if (s.escape) this.panel.set('fuga');
     else if (this.state.rapaDay()) this.openRapa();
@@ -139,8 +139,10 @@ export class GameService {
     if (this.night >= 0) this.sleep(dt);
     else if (this.hour < 18.6) this.hour += dt / 45;
 
-    const dir = free ? this.input.direction() : null;
-    if (mode === 'coche') this.steer(dt, free, dir, save.weather === 'lluvia' || save.weather === 'nieve');
+    const keys = free ? this.input.direction() : null;
+    const stick = free && !keys ? this.input.stick : null;
+    const dir = keys ?? stick;
+    if (mode === 'coche') this.steer(dt, free, keys, stick, save.weather === 'lluvia' || save.weather === 'nieve');
     else this.audio.motor(null);
     this.logging.update(dt, mode === 'fraga' ? this.walkTo(dir, this.logging) : null, mode === 'fraga');
     if (mode === 'rapa' && this.drive) this.arrear(dt, dir);
@@ -150,7 +152,7 @@ export class GameService {
     this.world.herds.update(dt, scare, focus, this.view.distance);
     const chosen = this.selected() === null ? undefined : this.world.herds.walkers.find((w) => w.id === this.selected());
     const tree = mode === 'fraga' && this.logging.target !== null ? this.logging.targets[this.logging.target].position : null;
-    this.world.select(chosen ? { x: chosen.x, z: chosen.z, size: chosen.foal ? 0.9 : 1.5 } : tree && { x: tree.x, z: tree.z, size: 1 });
+    this.world.select(chosen ? { x: chosen.x, z: chosen.z, size: chosen.foal ? 0.8 : 1.25 } : tree && { x: tree.x, z: tree.z, size: 1 });
     this.world.showMarks(mode === 'coche' ? this.pending() : [], dt);
     this.world.light.update(this.hour, save.weather, focus, this.view.distance, dt);
     this.world.air.update(dt, save.weather, Math.max(0, 1 - Math.abs(this.hour - 8) / 3), focus);
@@ -196,7 +198,7 @@ export class GameService {
 
   // --- Al volante ---
 
-  private steer(dt: number, free: boolean, dir: Spot | null, wet: boolean): void {
+  private steer(dt: number, free: boolean, dir: Spot | null, stick: Spot | null, wet: boolean): void {
     const { jeep } = this;
     let gas = dir ? -dir.z : 0;
     let turn = dir ? dir.x : 0;
@@ -204,8 +206,15 @@ export class GameService {
       gas = Math.sign(gas);
       turn = Math.sign(turn);
     }
-    // Con el dedo o el ratón puestos, el coche va hacia allí
-    if (!dir && free && this.finger && performance.now() - this.finger.since > 160) {
+    if (stick) {
+      // Palanca: arriba acelera y a los lados gira sin soltar gas; hacia abajo frena y da marcha atrás
+      const push = Math.hypot(stick.x, stick.z);
+      const back = stick.z > push * 0.5;
+      gas = back ? -push : push * Math.max(0.45, -stick.z / push);
+      turn = Math.sign(stick.x) * Math.abs(stick.x) ** 1.3;
+    }
+    // Con el ratón puesto, el coche va hacia allí; con el dedo se conduce desde la palanca
+    if (!dir && !stick && free && this.finger && !this.finger.touch && performance.now() - this.finger.since > 160) {
       const goal = this.view.groundAt(this.finger.x, this.finger.z, jeep.y);
       if (goal) {
         const d = near(goal, jeep);
@@ -319,7 +328,7 @@ export class GameService {
     let gap = 46;
     for (const w of this.world.herds.walkers) {
       if (!w.model.root.visible) continue;
-      const d = this.view.gapOnScreen({ x: w.x, y: ground(w.x, w.z) + 1, z: w.z }, x, y);
+      const d = this.view.gapOnScreen({ x: w.x, y: ground(w.x, w.z) + 0.8, z: w.z }, x, y);
       if (d < gap) {
         gap = d;
         best = w.id;

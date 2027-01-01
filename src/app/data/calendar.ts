@@ -17,6 +17,9 @@ export interface SeasonDef {
   note: string;
   /** Cuánta hierba da el monte; 1 es lo que come justo una manada que llena su parcela */
   grass: number;
+  /** Lo que rebrota el toxo cada jornada, y lo que ramonea cada caballo: más cuanta menos hierba hay */
+  sprout: number;
+  browse: number;
   /** Desgaste de las vallas */
   wear: number;
   /** Lo que se paga la madera */
@@ -25,10 +28,10 @@ export interface SeasonDef {
 }
 
 export const SEASONS: SeasonDef[] = [
-  { id: 'primavera', name: 'Primavera', color: '#8bb055', note: 'Paridera. El toxo está en flor y sobra hierba.', grass: 1.3, wear: 1, wood: 1, weather: [['sol', 4], ['nubes', 3], ['lluvia', 2], ['niebla', 1]] },
-  { id: 'verano', name: 'Verano', color: '#dfa63c', note: 'Monta el primer día y A Rapa el quinto.', grass: 1, wear: 0.8, wood: 1, weather: [['sol', 7], ['nubes', 2], ['niebla', 1]] },
-  { id: 'otono', name: 'Otoño', color: '#c4703a', note: 'Llueve, hay barro y las vallas sufren. Sube la leña.', grass: 0.85, wear: 1.25, wood: 1.25, weather: [['lluvia', 4], ['nubes', 3], ['niebla', 3], ['sol', 2]] },
-  { id: 'invierno', name: 'Invierno', color: '#7f9fb8', note: 'Poca hierba: vigila las carnes y da hierba seca si hace falta.', grass: 0.6, wear: 1.45, wood: 1.45, weather: [['lluvia', 4], ['niebla', 3], ['nubes', 2], ['nieve', 2], ['sol', 1]] },
+  { id: 'primavera', name: 'Primavera', color: '#8bb055', note: 'Paridera. El toxo está en flor y sobra hierba.', grass: 1.3, sprout: 3, browse: 0.05, wear: 1, wood: 1, weather: [['sol', 4], ['nubes', 3], ['lluvia', 2], ['niebla', 1]] },
+  { id: 'verano', name: 'Verano', color: '#dfa63c', note: 'Monta el primer día y A Rapa el quinto.', grass: 1, sprout: 2.2, browse: 0.08, wear: 0.8, wood: 1, weather: [['sol', 7], ['nubes', 2], ['niebla', 1]] },
+  { id: 'otono', name: 'Otoño', color: '#c4703a', note: 'Llueve, hay barro y las vallas sufren. Sube la leña.', grass: 0.85, sprout: 1.5, browse: 0.12, wear: 1.25, wood: 1.25, weather: [['lluvia', 4], ['nubes', 3], ['niebla', 3], ['sol', 2]] },
+  { id: 'invierno', name: 'Invierno', color: '#7f9fb8', note: 'Poca hierba: vigila las carnes y da hierba seca si hace falta.', grass: 0.6, sprout: 0.5, browse: 0.2, wear: 1.45, wood: 1.45, weather: [['lluvia', 4], ['niebla', 3], ['nubes', 2], ['nieve', 2], ['sol', 1]] },
 ];
 
 export const WEATHER: Record<Weather, string> = { sol: 'Despejado', nubes: 'Nubes', lluvia: 'Lluvia', niebla: 'Niebla', nieve: 'Nieve' };

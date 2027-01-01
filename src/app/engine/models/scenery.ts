@@ -1,4 +1,4 @@
-import { CanvasTexture, Group, Mesh } from 'three';
+import { CanvasTexture, ConeGeometry, Group, Mesh } from 'three';
 import { CURRO, FenceEdge, FRAGA, SUMMIT } from '../../data/map';
 import { dice, ground, tracks } from '../terrain';
 import { bake, Shape } from './shape';
@@ -71,6 +71,19 @@ export function summitModel(): Mesh {
   return m;
 }
 
+/** Casa de aldea: piedra encalada y teja */
+export function houseModel(x: number, z: number, turn: number): Mesh {
+  const s = new Shape();
+  s.box(3.4, 1.7, 2.5, '#f1e9da', 0, 0.6, 0, 0.05).box(3.44, 0.35, 2.54, STONE[1], 0, 0, 0, 0);
+  s.add(new ConeGeometry(2.55, 1.1, 4, 1, false, Math.PI / 4), '#b9624a', 0, 1.98, 0, { sx: 1.05, sz: 0.8 });
+  s.box(0.35, 0.8, 0.35, STONE[2], 0.9, 2.1, 0.2, 0).box(0.5, 0.95, 0.06, '#7a5238', -0.2, 0.5, 1.26, 0);
+  for (const at of [-1.1, 0.8]) s.box(0.45, 0.45, 0.06, '#6d8a96', at, 0.85, 1.26, 0);
+  const m = s.mesh();
+  m.rotation.y = turn;
+  m.position.set(x, ground(x, z), z);
+  return m;
+}
+
 /** Leñera y tajo de la fraga */
 export function woodpileModel(): Mesh {
   const s = new Shape();
@@ -92,10 +105,10 @@ export interface Gate {
 }
 const GATE = 2.3;
 
-/** Huecos por los que pasa el coche: un paso canadiense donde cruza una pista y otro en mitad de cada lado */
+/** Huecos por los que pasa el coche: un paso canadiense donde cruza una pista o, si no cruza ninguna, en mitad del lado */
 export function gatesOf(e: FenceEdge): Gate[] {
   const long = Math.hypot(e.b.x - e.a.x, e.b.z - e.a.z);
-  const gates: Gate[] = [{ t: 0.5, half: GATE, grid: true }];
+  const gates: Gate[] = [];
   const dx = e.b.x - e.a.x;
   const dz = e.b.z - e.a.z;
   for (const { points } of tracks) {
@@ -111,10 +124,12 @@ export function gatesOf(e: FenceEdge): Gate[] {
       if (t > 0.02 && t < 0.98 && u >= 0 && u <= 1 && gates.every((g) => Math.abs(g.t - t) * long > 6)) gates.push({ t, half: GATE, grid: true });
     });
   }
-  if (e.id !== '1-2') return gates;
-  // El embudo del curro se abre a la primera parcela
-  const mouth = { t: (CURRO.x + 0.4 - e.a.x) / dx, half: 5.6, grid: false };
-  return [mouth, ...gates.filter((g) => Math.abs(g.t - mouth.t) * long > 8)];
+  // El embudo del curro se abre a la primera parcela, y por ahí también pasa el coche
+  if (e.id === '1-2') {
+    const mouth = { t: (CURRO.x + 0.4 - e.a.x) / dx, half: 5.6, grid: false };
+    return [mouth, ...gates.filter((g) => Math.abs(g.t - mouth.t) * long > 8)];
+  }
+  return gates.length ? gates : [{ t: 0.5, half: GATE, grid: true }];
 }
 
 /** Estacas y alambre de un lado del cercado. Cuanto peor está, más torcido. */

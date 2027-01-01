@@ -3,11 +3,11 @@ import { Save, SeasonId } from '../core/models';
 import { perimeter, Spot } from '../data/map';
 import { Daylight } from './daylight';
 import { Barrier } from './drive';
-import { flora } from './flora';
+import { Flora, flora, houses } from './flora';
 import { groundMesh, groundPaint } from './ground';
 import { Herds } from './herds';
 import { bake } from './models/shape';
-import { curroModel, fenceModel, gatesOf, summitModel, woodpileModel } from './models/scenery';
+import { curroModel, fenceModel, gatesOf, houseModel, summitModel, woodpileModel } from './models/scenery';
 import { ground } from './terrain';
 import { Atmosphere } from './weather';
 
@@ -49,7 +49,8 @@ export class World {
   readonly dynamic = new Group();
   barriers: Barrier[] = [];
   private readonly soil = groundMesh();
-  private plants?: Group;
+  private plants?: Flora;
+  private gorse: number[] = [];
   private season?: SeasonId;
   private readonly fences = new Map<string, { root: Group; look: string }>();
   private readonly marks = new Map<string, Sprite>();
@@ -59,7 +60,7 @@ export class World {
   private time = 0;
 
   constructor() {
-    this.scene.add(this.soil.root, ...curroModel(), ...bake([wrap(summitModel(), woodpileModel())], 400), this.herds.root, this.air.root, this.dynamic, this.ring);
+    this.scene.add(this.soil.root, ...curroModel(), ...bake([wrap(summitModel(), woodpileModel())], 400), ...bake([wrap(...houses.map((h) => houseModel(h.x, h.z, h.turn)))], 60), this.herds.root, this.air.root, this.dynamic, this.ring);
     this.ring.visible = false;
     this.ring.renderOrder = 4;
   }
@@ -74,13 +75,16 @@ export class World {
       material.map = map;
       material.needsUpdate = true;
     });
-    if (this.plants) this.scene.remove(this.plants);
+    if (this.plants) this.scene.remove(this.plants.root);
     this.plants = flora(season);
-    this.scene.add(this.plants);
+    this.plants.graze(this.gorse);
+    this.scene.add(this.plants.root);
   }
 
   sync(s: Save): void {
     this.herds.sync(s);
+    this.gorse = s.gorse;
+    this.plants?.graze(s.gorse);
     const edges = perimeter(s.parcels);
     for (const [id, f] of this.fences) {
       if (edges.some((e) => e.id === id)) continue;

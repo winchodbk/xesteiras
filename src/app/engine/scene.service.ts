@@ -2,6 +2,7 @@ import { inject, Injectable, NgZone } from '@angular/core';
 import { Object3D, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
 import { Detail } from '../core/detail.service';
 import { Spot } from '../data/map';
+import { peep } from './models/paint';
 
 export type View = 'coche' | 'fraga' | 'rapa' | 'curro';
 
@@ -86,8 +87,18 @@ export class SceneService {
 
   render(scene: Scene): void {
     this.odd = !this.odd;
+    this.openPeep();
     this.renderer.shadowMap.needsUpdate = this.odd;
     this.renderer.render(scene, this.camera);
+  }
+
+  /** Los árboles que queden entre la cámara y lo que sigue se abren */
+  private openPeep(): void {
+    this.camera.updateMatrixWorld();
+    const { width, height } = this.renderer.domElement;
+    const front = this.look.clone().lerp(this.camera.position, 1.5 / this.distance).project(this.camera);
+    const reach = (6.5 / (2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.distance)) * height;
+    peep.value.set(((front.x + 1) / 2) * width, ((front.y + 1) / 2) * height, reach, (front.z + 1) / 2);
   }
 
   zoomBy(factor: number): void {

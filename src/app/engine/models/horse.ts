@@ -13,6 +13,8 @@ const cache = new Map<string, Parts>();
 export const forgetHorses = () => cache.clear();
 
 const HIP = 0.86;
+/** Tamaño frente al coche: son ponis, de metro treinta a la cruz */
+const SIZE = { adult: 0.8, stallion: 0.91, foal: 0.46 };
 
 /** Cabalo galego: bajo, recio, mucha crin y algún bigote */
 function parts(h: Horse, stallion: boolean): Parts {
@@ -79,14 +81,14 @@ export class HorseModel {
     this.legs = LEGS.map(([x, z]) => mesh(p.leg, x, HIP, z));
     if (foal) {
       this.head.scale.setScalar(1.15);
-      this.trunk.scale.setScalar(0.56);
-    } else this.trunk.scale.setScalar(stallion ? 1.16 : 1);
+      this.trunk.scale.setScalar(SIZE.foal);
+    } else this.trunk.scale.setScalar(stallion ? SIZE.stallion : SIZE.adult);
     this.root.add(this.trunk);
     this.stride = this.time = (horse.id * 1.7) % 6;
   }
 
-  /** speed en unidades por segundo; pitch, la cuesta */
-  update(dt: number, speed: number, grazing: boolean, pitch: number): void {
+  /** speed en unidades por segundo; pitch, la cuesta; browsing, comiendo de una mata y no del suelo */
+  update(dt: number, speed: number, grazing: boolean, pitch: number, browsing = false): void {
     this.time += dt;
     this.stride += dt * (speed > 2.4 ? 11 : 2 + speed * 4.5);
     const moving = Math.min(1, speed / 0.5);
@@ -94,7 +96,7 @@ export class HorseModel {
     this.legs.forEach((leg, i) => (leg.rotation.x = Math.sin(this.stride + LEGS[i][2] + (speed > 2.4 && i > 1 ? 0.8 : 0)) * reach));
     this.trunk.position.y = Math.abs(Math.sin(this.stride)) * (speed > 2.4 ? 0.13 : 0.03) * moving;
     this.trunk.rotation.x = pitch;
-    const goal = grazing ? 1.45 + Math.sin(this.time * 2.4) * 0.05 : speed > 2.4 ? 0.3 : Math.sin(this.time * 0.7) * 0.07;
+    const goal = grazing ? (browsing ? 1.05 : 1.45) + Math.sin(this.time * 2.4) * 0.05 : speed > 2.4 ? 0.3 : Math.sin(this.time * 0.7) * 0.07;
     this.bow += (goal - this.bow) * Math.min(1, dt * 3);
     this.head.rotation.x = this.bow;
     this.head.rotation.y = grazing ? 0 : Math.sin(this.time * 0.43) * 0.25 * (1 - moving);

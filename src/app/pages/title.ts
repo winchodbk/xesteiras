@@ -2,9 +2,11 @@ import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { GameStateService } from '../core/game-state.service';
 import { dateText } from '../data/calendar';
+import { Quality } from '../ui/quality';
 
 @Component({
   selector: 'app-title',
+  imports: [Quality],
   template: `
     <svg class="hills" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <circle cx="905" cy="96" r="62" fill="#fff3cf" />
@@ -45,6 +47,7 @@ import { dateText } from '../data/calendar';
           <button (click)="fresh.set(false)">Mejor no</button>
         }
       }
+      <app-quality />
     </main>
   `,
   styles: `
@@ -58,10 +61,11 @@ import { dateText } from '../data/calendar';
     main { position: relative; margin-top: clamp(16px, 8vh, 100px); padding: 0 20px 20px; text-align: center; }
     h1 { font-size: clamp(50px, 12vw, 104px); font-weight: 900; line-height: 1; letter-spacing: -.02em; color: #7a3f1c; }
     p { font-size: 18px; margin-bottom: 8px; }
+    app-quality { margin-top: 6px; padding: 8px 12px; border-radius: 26px; background: #fff8eacc; }
     input { width: 240px; height: 50px; padding: 0 18px; border: 3px solid var(--madera); border-radius: 999px; background: var(--papel); text-align: center; font-size: 18px; font-weight: 800; user-select: text; -webkit-user-select: text; }
     input::placeholder { color: #927761; }
     .main { min-height: 54px; padding: 8px 30px; font-size: 18px; box-shadow: 0 4px 0 #6f3210; }
-    @media (max-height: 460px) { h1 { font-size: 44px; } main { margin-top: 10px; gap: 8px; } main p { margin: 0; } .hills { transform: translateY(24%); } }
+    @media (max-height: 460px) { h1 { font-size: 44px; } app-quality ::ng-deep :is(p, h3) { display: none; } main { margin-top: 10px; gap: 8px; } main p { margin: 0; } .hills { transform: translateY(24%); } }
   `,
 })
 export class Title {

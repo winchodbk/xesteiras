@@ -7,6 +7,7 @@ import { ENERGY, SPECIES, SPECIES_IDS } from '../data/map';
 import { GameService, Panel } from '../engine/game.service';
 import { Icon } from './icon';
 import { Chart } from './map';
+import { Stick } from './stick';
 
 /** A dónde lleva cada aviso */
 const GOES: Record<AlertId, Panel> = { fuga: 'fuga', rapa: 'rapa', valla: 'cuidados', paridera: 'mapa', desparasitar: 'cuidados', sangre: 'manada', carnes: 'cuidados', macho: 'manada', machos: 'manada', ronda: 'mapa', deuda: 'cuidados' };
@@ -14,7 +15,7 @@ const GOES: Record<AlertId, Panel> = { fuga: 'fuga', rapa: 'rapa', valla: 'cuida
 /** Calendario, dinero, avisos, bitácora y botones */
 @Component({
   selector: 'app-hud',
-  imports: [Icon, Chart],
+  imports: [Icon, Chart, Stick],
   template: `
     <div class="left">
       <section class="date" [style.--tono]="state.season().color">
@@ -37,8 +38,12 @@ const GOES: Record<AlertId, Panel> = { fuga: 'fuga', rapa: 'rapa', valla: 'cuida
       <p [class.debt]="state.save().money < 0"><app-icon name="moneda" class="gold" /><strong>{{ state.save().money }} €</strong></p>
       <p title="Caballos y los que mantiene el monte con hierba normal"><app-icon name="caballo" /><strong>{{ state.horses().length }}</strong><span>/ {{ state.capacity() }}</span></p>
       <p title="Fama: trae público a la Rapa, sube los precios y mejora la feria"><app-icon name="estrella" class="gold" /><strong>{{ state.save().prestige }}</strong><span>fama</span></p>
-      <button class="sound" (click)="audio.toggle()" [attr.aria-pressed]="!audio.muted()" aria-label="Música y sonido (M)" title="Música y sonido (M)"><app-icon [name]="audio.muted() ? 'silencio' : 'musica'" /></button>
+      <div><button class="sound" (click)="game.toggle('ajustes')" aria-label="Calidad gráfica" title="Calidad gráfica"><app-icon name="calidad" /></button>
+      <button class="sound" (click)="audio.toggle()" [attr.aria-pressed]="!audio.muted()" aria-label="Música y sonido (M)" title="Música y sonido (M)"><app-icon [name]="audio.muted() ? 'silencio' : 'musica'" /></button></div>
+      @if (game.mode() === 'coche') { <button class="chart" (click)="game.toggle('mapa')" aria-label="Mapa (T)" title="Mapa (T)"><app-chart /></button> }
     </section>
+
+    @if (game.panel() === 'nada' && game.mode() !== 'curro') { <app-stick /> }
 
     @if (game.roundup(); as r) {
       <section class="roundup">
@@ -66,7 +71,6 @@ const GOES: Record<AlertId, Panel> = { fuga: 'fuga', rapa: 'rapa', valla: 'cuida
         <ol aria-label="Bitácora">
           @for (l of log(); track $index) { <li [class]="l.tone">{{ l.text }}</li> }
         </ol>
-        <button class="chart" (click)="game.toggle('mapa')" aria-label="Mapa (T)" title="Mapa (T)"><app-chart /></button>
       </div>
       <div class="bottom">
         @if (game.panel() === 'nada') {
@@ -112,8 +116,11 @@ const GOES: Record<AlertId, Panel> = { fuga: 'fuga', rapa: 'rapa', valla: 'cuida
     .purse app-icon { width: 17px; height: 17px; color: #8a5a35; } .purse .gold { color: #d9a032; }
     strong { color: var(--tinta); font-weight: 900; font-size: 17px; font-variant-numeric: tabular-nums; }
     .debt strong { color: #b8432f; }
-    .sound { min-height: 34px; width: 44px; padding: 0; background: none; display: grid; place-items: center; margin: -2px -8px -5px 0; }
-    .corner { position: absolute; left: var(--hueco); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: flex-end; flex-direction: row-reverse; gap: 10px; }
+    .sound { min-height: 34px; width: 44px; padding: 0; background: none; display: grid; place-items: center; }
+    .purse div { display: flex; gap: 4px; margin: -2px -8px -5px 0; }
+    app-stick { position: absolute; left: calc(var(--hueco) + 8px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 6px); }
+    .corner { position: absolute; left: calc(var(--hueco) + 158px); bottom: max(14px, env(safe-area-inset-bottom)); }
+    .purse .chart { position: absolute; top: calc(100% + 10px); right: 0; }
     .chart { width: 132px; height: 132px; min-height: 0; padding: 0; border: 4px solid #fff8ea; border-radius: 50%; overflow: hidden; box-shadow: 0 3px 14px #5b403040; flex: none; }
     .chart app-chart { width: 100%; height: 100%; border-radius: 50%; }
     ol { list-style: none; margin: 0; padding: 0; width: 250px; display: grid; gap: 4px; }
@@ -125,7 +132,7 @@ const GOES: Record<AlertId, Panel> = { fuga: 'fuga', rapa: 'rapa', valla: 'cuida
     nav .round app-icon { width: 24px; height: 24px; }
     nav small { font-size: 11px; line-height: 1.1; color: var(--tinta); }
     .next { order: 2; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 26px 8px 20px; font-size: 18px; box-shadow: 0 4px 0 #6f3210, 0 8px 20px #5b403040; }
-    .bottom { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; width: max-content; max-width: 46%; }
+    .bottom { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; width: max-content; max-width: 40%; }
     .big { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 8px 24px; font-size: 17px; box-shadow: 0 4px 0 #5b403055; background-color: var(--papel); }
     .big.main { background: #a34f1d; }
     .dash { display: flex; align-items: baseline; gap: 5px; font-size: 13px; color: var(--tenue); padding: 6px 15px; }
@@ -142,14 +149,16 @@ const GOES: Record<AlertId, Panel> = { fuga: 'fuga', rapa: 'rapa', valla: 'cuida
     @media (hover: hover) and (pointer: fine) { kbd { display: inline-block; } }
     @media (max-width: 1100px) { ol { display: none; } }
     @media (max-width: 760px) {
-      .date { min-width: 190px; } .chart { width: 84px; height: 84px; }
+      .date { min-width: 190px; } .chart { width: 92px; height: 92px; }
       nav .round { width: 48px; height: 48px; border-radius: 17px; } nav .round small { display: none; } nav div { gap: 6px; }
       .next { min-height: 50px; font-size: 16px; padding: 6px 18px; }
-      .bottom { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 122px); max-width: 94%; }
+      .bottom { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 138px); max-width: 94%; }
       .roundup, .wood { top: calc(max(12px, env(safe-area-inset-top)) + 108px); white-space: nowrap; }
       .dash { font-size: 12px; white-space: nowrap; }
       nav.hidden { display: none; }
     }
+    /* En vertical, los botones en dos filas: la palanca necesita su esquina */
+    @media (max-width: 480px) { nav div { display: grid; grid-template-columns: repeat(3, 48px); justify-content: end; direction: rtl; } .bottom { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 184px); } }
     @media (max-height: 480px) { .date .pips { margin: 2px 0; } ul { max-height: 90px; flex-wrap: wrap; } .chart { width: 78px; height: 78px; } .bottom { bottom: 12px; max-width: 40%; } }
   `,
 })

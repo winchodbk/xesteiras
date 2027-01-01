@@ -36,6 +36,8 @@ export class Daylight {
 
   constructor(scene: Scene) {
     scene.background = this.sky;
+    // Fog copia el color que se le da: hay que compartirlo para que la bruma siga al cielo
+    this.fog.color = this.sky;
     scene.fog = this.fog;
     const { shadow } = this.sun;
     this.sun.castShadow = true;

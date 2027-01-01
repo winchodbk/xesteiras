@@ -3,7 +3,7 @@ import { daysToRapa, jornadaOf, seasonOf, YEAR, yearOf } from '../data/calendar'
 import { PARCEL_FEEDS, PARCELS, perimeter, SPECIES_IDS, TREES } from '../data/map';
 import { Herd, Horse, Save } from './models';
 import { PersistenceService } from './persistence.service';
-import { alertsOf, freshSave, grazing, horseById } from './rules';
+import { alertsOf, freshSave, GORSE_START, grazing, horseById } from './rules';
 
 const num = (v: unknown, or: number) => (typeof v === 'number' && Number.isFinite(v) ? v : or);
 
@@ -17,6 +17,7 @@ function repair(raw: Partial<Save>): Save {
   const sane = (h: Horse) => h && h.genes && Array.isArray(h.genes.T) && typeof h.casta === 'number';
   s.horses = (Array.isArray(raw.horses) ? raw.horses.filter(sane) : base.horses).map((h) => ({ ...h, sire: h.sire ?? null, dam: h.dam ?? null, herd: homes.has(h.herd) ? h.herd : s.herds[0].id }));
   for (const m of s.herds) if (!horseById(s, m.stallion)) m.stallion = null;
+  s.gorse = PARCELS.map((_, i) => Math.min(100, Math.max(0, num(raw.gorse?.[i], GORSE_START))));
   s.fence = {};
   for (const e of perimeter(s.parcels)) s.fence[e.id] = { health: 80, known: 80, seen: s.day, ...raw.fence?.[e.id] };
   if (s.escape && !s.fence[s.escape.edge]) s.escape = null;

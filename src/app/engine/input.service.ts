@@ -3,7 +3,8 @@ import { Spot } from '../data/map';
 
 export interface PointerHandlers {
   key: (code: string) => void;
-  down: (x: number, y: number) => void;
+  /** touch: con el dedo, no con el ratón */
+  down: (x: number, y: number, touch: boolean) => void;
   /** Con el dedo o el botón puestos; held = segundos desde que se pulsó */
   drag: (x: number, y: number) => void;
   up: (x: number, y: number, held: number) => void;
@@ -18,6 +19,8 @@ const MOVE: Record<string, [number, number]> = {
 @Injectable()
 export class InputService {
   private readonly held = new Set<string>();
+  /** Palanca de la pantalla: x a la derecha, z hacia abajo, como mucho 1 de largo */
+  stick: Spot | null = null;
 
   listen(canvas: HTMLCanvasElement, on: PointerHandlers): () => void {
     const stop = new AbortController();
@@ -51,7 +54,7 @@ export class InputService {
       if (fingers.size === 1) {
         main = e.pointerId;
         since = performance.now();
-        on.down(e.clientX, e.clientY);
+        on.down(e.clientX, e.clientY, e.pointerType === 'touch');
       } else if (fingers.size === 2) {
         // Segundo dedo: deja de ser un toque y pasa a ser zoom
         if (main >= 0) on.up(e.clientX, e.clientY, Infinity);

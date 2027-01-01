@@ -1,6 +1,6 @@
 import { COVER, daysToRapa, FOALING, RAPA, seasonIndex, seasonOf, YEAR, yearOf } from '../data/calendar';
 import { coatOf, COATS, FAIR } from '../data/coats';
-import { ENERGY, PARCEL_FEEDS, PARCELS, perimeter, SPECIES, SPECIES_IDS, TREES } from '../data/map';
+import { ENERGY, GORSE_FEEDS, GRASS_FEEDS, PARCELS, perimeter, SPECIES, SPECIES_IDS, TREES } from '../data/map';
 import { MILESTONES } from '../data/milestones';
 import { ageOf, between, breed, clamp, isAdult, kinship, makeHorse, starsOf, TOO_CLOSE, wildGenes } from './genetics';
 import { FenceState, Horse, LogEntry, Offer, Save, Weather } from './models';
@@ -10,6 +10,8 @@ export const WEAK = 45;
 /** Jornadas entre desparasitaciones: dos al año. A Rapa cuenta como una. */
 export const DEWORM_EVERY = 16;
 export const COST = { deworm: 8, hay: 3, neighbour: 15, repair: 90, stray: 20, /** Por punto de valla */ fence: 0.9, /** Entrada a la Rapa */ ticket: 2 };
+/** Toxo con el que empieza cada parcela */
+export const GORSE_START = 80;
 /** Lo que paga el tratante fuera de la Rapa */
 export const DEALER = 0.75;
 const STAR_VALUE = [0.6, 1, 1.6, 2.7, 4.5];
@@ -23,10 +25,14 @@ export const isStallion = (s: Save, h: Horse) => s.herds.some((m) => m.stallion 
 /** Machos adultos que no mandan en ninguna manada: riñen y empujan la valla */
 export const spareMales = (s: Save) => s.horses.filter((h) => h.sex === 'M' && isAdult(h, s.day) && !isStallion(s, h));
 
-/** Lo que come la cabaña frente a lo que da el monte; por debajo de 0,95 pierden carnes */
+/** Lo que come un caballo frente a un adulto */
+const mouth = (s: Save, h: Horse) => (ageOf(h, s.day) < YEAR / 2 ? 0.4 : ageOf(h, s.day) < YEAR ? 0.7 : 1);
+
+/** Lo que come la cabaña frente a lo que da el monte, entre hierba y toxo; por debajo de 0,95 pierden carnes */
 export function grazing(s: Save): { eat: number; feeds: number; ratio: number } {
-  const eat = s.horses.reduce((n, h) => n + (ageOf(h, s.day) < YEAR / 2 ? 0.4 : ageOf(h, s.day) < YEAR ? 0.7 : 1), 0);
-  const feeds = s.parcels * PARCEL_FEEDS * seasonOf(s.day).grass;
+  const eat = s.horses.reduce((n, h) => n + mouth(s, h), 0);
+  const gorse = s.gorse.slice(0, s.parcels).reduce((n, g) => n + g / 100, 0);
+  const feeds = s.parcels * GRASS_FEEDS * seasonOf(s.day).grass + gorse * GORSE_FEEDS;
   return { eat, feeds, ratio: feeds / Math.max(1, eat) };
 }
 
@@ -56,7 +62,7 @@ function fences(s: Save): void {
 
 export function freshSave(name = 'Xesteiras'): Save {
   const s: Save = {
-    name, day: 0, money: 400, prestige: 0, weather: 'sol', horses: [], herds: [{ id: 1, parcel: 0, stallion: null }], parcels: 1, fence: {}, escape: null,
+    name, day: 0, money: 400, prestige: 0, weather: 'sol', horses: [], herds: [{ id: 1, parcel: 0, stallion: null }], parcels: 1, gorse: PARCELS.map(() => GORSE_START), fence: {}, escape: null,
     feeding: false, dewormed: -6, energy: ENERGY, trees: TREES.map((_, i) => (i % 5 === 3 ? 2 : 3)), logs: { eucalipto: 0, pino: 0, carballo: 0 },
     market: [], rapa: { year: 0, penned: null, visitors: 0, done: false }, log: [], milestones: [], nextId: 1, lastRound: -1,
     tally: { sold: 0, earned: 0, born: 0, rapas: 0, logs: 0 },
@@ -109,6 +115,7 @@ export function nextDay(s: Save, lost = false): void {
     note(s, `Empieza ${season.name === 'Primavera' ? 'la primavera' : `el ${season.name.toLowerCase()}`}. Hay género nuevo en la feria.`);
   }
   pasture(s);
+  browse(s);
   if (t >= FOALING.from && t <= FOALING.to + 1) foaling(s);
   if (t === COVER) cover(s);
   losses(s);
@@ -140,6 +147,16 @@ function pasture(s: Save): void {
     const sick = Math.max(0, h.parasites - 45) / 18;
     h.condition = clamp(h.condition + clamp((ratio - 0.95) * 7, -3.5, 2) + (fed ? 3 : 0) - sick);
     h.parasites = clamp(h.parasites + 2.4 + wet + Math.random());
+  }
+}
+
+/** Cada manada ramonea el toxo de su parcela, que rebrota más cuanto más comido está */
+function browse(s: Save): void {
+  const { sprout, browse: bite } = seasonOf(s.day);
+  for (const { id, parcel } of s.herds) {
+    const mouths = s.horses.reduce((n, h) => n + (h.herd === id ? mouth(s, h) : 0), 0);
+    const left = s.gorse[parcel];
+    s.gorse[parcel] = clamp(left + sprout * (1 - left / 110) - mouths * bite);
   }
 }
 

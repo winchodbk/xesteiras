@@ -88,6 +88,8 @@ export interface Save {
   herds: Herd[];
   /** Cuántas parcelas están cercadas, en el orden de PARCELS */
   parcels: number;
+  /** Toxo que queda en cada parcela, de 0 a 100, en el orden de PARCELS */
+  gorse: number[];
   fence: Record<string, FenceState>;
   escape: Escape | null;
   /** Hierba seca cada jornada mientras haya dinero */

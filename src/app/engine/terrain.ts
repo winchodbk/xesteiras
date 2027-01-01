@@ -1,3 +1,4 @@
+import { Cover, coverOf } from '../data/cover';
 import { corners, CURRO, EDGE, FRAGA, HALF, HOME, PARCELS, Spot, SUMMIT } from '../data/map';
 import { RELIEF, TRACKS } from '../data/relief';
 
@@ -148,7 +149,8 @@ export function trackGap(x: number, z: number): number {
 export type Surface = 'asfalto' | 'pista' | 'hierba' | 'matorral';
 export function surfaceAt(x: number, z: number): Surface {
   if (trackGap(x, z) < 1.7) return paved[Math.round(col(z)) * N + Math.round(col(x))] ? 'asfalto' : 'pista';
-  return pasture(x, z) ? 'hierba' : 'matorral';
+  const land = landAt(x, z);
+  return land === 'monte' || land === 'toxo' ? 'matorral' : 'hierba';
 }
 
 /** Punto de pista más cercano, para volver a ella */
@@ -194,6 +196,22 @@ export function keepInside(poly: Spot[], p: Spot, margin: number): void {
 }
 
 const LANDS = PARCELS.map((_, i) => corners(i));
-/** Pasto: las parcelas y el llano del curro. Lo demás es monte bajo. */
-export const pasture = (x: number, z: number) => Math.hypot(x - CURRO.x, z - CURRO.z) < 20 || LANDS.some((p) => inside(p, x, z, -1.5));
 export const inParcels = (x: number, z: number, margin = 0) => LANDS.some((p) => inside(p, x, z, -margin));
+
+/** Lo que cubre el suelo: lo de la foto y, en los cercados, además el pasto que abren los caballos */
+export type Land = Cover | 'pasto';
+export const LAND_KINDS: Land[] = ['monte', 'toxo', 'helecho', 'roza', 'prado', 'pasto'];
+
+function survey(x: number, z: number): Land {
+  if (Math.hypot(x - CURRO.x, z - CURRO.z) < 20) return 'pasto';
+  // Lindes deshilachadas: nada crece en línea recta
+  const real = coverOf(x + ripple(x * 6, z * 6) * 1.6, z + ripple(z * 6 + 40, x * 6) * 1.6);
+  if (!inParcels(x, z)) return real;
+  // Dentro del cercado, mosaico de pinos, toxo y claros
+  const patch = ripple(x * 1.9 + 9, z * 1.9 - 4);
+  if (real === 'monte') return patch > 0.2 ? 'monte' : patch > -0.12 ? 'toxo' : 'pasto';
+  return patch > (real === 'toxo' ? 0 : 0.25) ? 'toxo' : 'pasto';
+}
+const lands = Uint8Array.from({ length: N * N }, (_, i) => LAND_KINDS.indexOf(survey((i % N) * CELL - HALF, Math.floor(i / N) * CELL - HALF)));
+const cell = (v: number) => Math.min(N - 1, Math.max(0, Math.round(col(v))));
+export const landAt = (x: number, z: number): Land => LAND_KINDS[lands[cell(z) * N + cell(x)]];

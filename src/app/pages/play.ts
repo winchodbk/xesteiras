@@ -32,6 +32,7 @@ import { EscapePanel, RapaPanel } from '../ui/rapa';
         @case ('feria') { <app-fair /> }
         @case ('mapa') { <app-map /> }
         @case ('cuaderno') { <app-notebook /> }
+        @case ('ajustes') { <app-notebook start="ajustes" /> }
         @case ('rapa') { <app-rapa /> }
         @case ('fuga') { <app-escape /> }
       }

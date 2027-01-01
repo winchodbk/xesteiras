@@ -2,7 +2,7 @@
 
 Gestión tranquila de una cabaña de caballos salvajes en el monte Xesteiras (Cuntis, Pontevedra), con un todoterreno para recorrerlo. Angular 22, TypeScript y Three.js, con la misma arquitectura que [Capivalle](https://github.com/winchodbk/capivalle): sin servidor y sin un solo archivo de imagen, modelo o sonido.
 
-El relieve y las pistas son los de verdad: 2,6 × 2,6 km entre el curro (42°41'21.5"N 8°34'26.6"W) y la cumbre, a 715 m, con su radar meteorológico.
+El relieve, las pistas y lo que crece en cada sitio (pinar, eucalipto, toxo, helecho, rozas y prados) son los de verdad: 2,6 × 2,6 km entre el curro (42°41'21.5"N 8°34'26.6"W) y la cumbre, a 715 m, con su radar meteorológico.
 
 ## Empezar
 
@@ -16,7 +16,8 @@ npm run build:pages  # build estático en dist/xesteiras/browser, válido en cua
 
 | Acción | Teclado y ratón | Móvil |
 | --- | --- | --- |
-| Conducir, andar | WASD o flechas, o mantener el ratón hacia donde ir | Dejar el dedo puesto |
+| Conducir | Palanca de la pantalla, WASD o flechas, o mantener el ratón hacia donde ir | Palanca de la pantalla |
+| Andar | Lo mismo | Palanca, o dejar el dedo puesto |
 | Freno de mano | Espacio | |
 | Talar, entrar en la fraga | E, o clic en el árbol | Tocar el árbol o el botón |
 | Gritar en el arreo | Espacio | Botón «¡Eeeh!» |
@@ -24,6 +25,7 @@ npm run build:pages  # build estático en dist/xesteiras/browser, válido en cua
 | Siguiente jornada | N | Botón grande |
 | Manadas, mapa, cuaderno | G, T, C | Botones |
 | Volver a la pista, claxon, sonido | R, H, M | Mapa; botón de la nota |
+| Calidad gráfica: baja, media o alta | Botón de las barras, o en la portada | Igual |
 | Zoom | Rueda | Pellizcar |
 
 ## Cómo se juega
@@ -31,6 +33,7 @@ npm run build:pages  # build estático en dist/xesteiras/browser, válido en cua
 El tiempo solo pasa con **Siguiente jornada**: 8 por estación, 32 al año. Los caballos pastan, paren y se apañan solos; asomarse evita sorpresas.
 
 - **Ronda**: pasar con el coche junto a los globos. Tensa las vallas, enseña cómo están y descubre a los potros. Es opcional.
+- **Toxo**: los caballos lo ramonean, más cuanta menos hierba hay. Se ve menguar en cada parcela y rebrota en primavera.
 - **Fuga**: si una valla floja cede, hay que pagar el arreglo y se pierde la jornada.
 - **Fraga**: árboles que se talan a golpes, con unas fuerzas por jornada, y que vuelven a crecer.
 - **A Rapa**: la quinta jornada del verano. Se arrea a los caballos al curro, se cobran las entradas y se decide qué vender.
@@ -61,7 +64,8 @@ Todo está en `data/` y `core/`, con nombre propio, para poder afinarlo.
 
 **Cuidados**
 - Desparasitar cada 16 jornadas (dos veces al año, y la Rapa cuenta si entra al menos el 60 %): 8 € por caballo.
-- Hierba seca: 3 € por caballo y jornada. Cada parcela mantiene 10 caballos; en primavera un 30 % más y en invierno un 40 % menos.
+- Hierba seca: 3 € por caballo y jornada. Cada parcela mantiene 10 caballos: hierba para 8,5 (un 30 % más en primavera, un 40 % menos en invierno) y toxo para 4 más si está entero.
+- Toxo: cada caballo come de 0,05 puntos por jornada en primavera a 0,2 en invierno; rebrota de 3 a 0,5, más cuanto más comido está. Con 10 caballos se queda a la mitad; con 14 o más se acaba.
 
 **Vallas**
 - Pierden entre 1 y 5 puntos por jornada, más con lluvia, en invierno, con sobrepasto o con machos de más. Por debajo de 45 pueden ceder.
@@ -82,8 +86,8 @@ src/app/
     rules.ts                 Lo que pasa cada jornada, precios, vallas, Rapa y avisos: funciones puras sobre la partida
     genetics.ts              Casta, capas, parentesco y cría
     persistence.service.ts   Único sitio que toca localStorage
-    audio, detail, toast     Música y efectos sintetizados, nivel de detalle y avisos (*.service.ts)
-  data/     Contenido: calendario, mapa, capas, nombres, hitos y relief.ts (relieve y pistas)
+    audio, detail, toast     Música y efectos sintetizados, calidad gráfica y avisos (*.service.ts)
+  data/     Contenido: calendario, mapa, capas, nombres, hitos, relief.ts (relieve y pistas) y cover.ts (lo que cubre el suelo)
   engine/   Three.js
     game.service.ts          Une partida y motor: modos, gestos y paso de jornada
     drive.ts                 Física del todoterreno
@@ -105,4 +109,5 @@ Cada push a `master` o `main` compila y publica con `.github/workflows/pages.yml
 ## Datos del mapa
 
 - Relieve: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), con datos de EU-DEM y SRTM.
+- Cubierta del suelo y casas: calcadas a mano de la ortofoto [PNOA](https://pnoa.ign.es), © Instituto Geográfico Nacional, CC BY 4.0. Dentro de los cercados se mezclan además claros de pasto.
 - Pistas: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL.

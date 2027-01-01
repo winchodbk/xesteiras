@@ -2,7 +2,7 @@ import { Component, input } from '@angular/core';
 
 export type IconName =
   | 'moneda' | 'cuaderno' | 'cerrar' | 'musica' | 'silencio' | 'caballo' | 'mapa' | 'hacha' | 'cuidados' | 'feria' | 'estrella' | 'aviso' | 'luna' | 'ayuda' | 'coche'
-  | 'sol' | 'nubes' | 'lluvia' | 'niebla' | 'nieve';
+  | 'calidad' | 'sol' | 'nubes' | 'lluvia' | 'niebla' | 'nieve';
 
 const CLOUD = 'M7 17a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 8.600 4.200 4.200 0 0 1 17.500 17z';
 const PATHS: Record<IconName, string> = {
@@ -21,6 +21,7 @@ const PATHS: Record<IconName, string> = {
   luna: 'M14 2a10 10 0 1 0 8 14A8.500 8.500 0 0 1 14 2z',
   ayuda: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.300 14h2.600v2.500h-2.600zM12 5.500c2.500 0 4 1.400 4 3.400 0 2.600-2.700 2.800-2.700 5h-2.600c0-3.300 2.600-3.500 2.600-4.900 0-.7-.5-1.100-1.300-1.100s-1.400.5-1.500 1.400L8 8.900c.2-2 1.700-3.400 4-3.400z',
   coche: 'M5 6h11l3 5h1.500A1.500 1.500 0 0 1 22 12.500V17h-2a3 3 0 0 1-6 0h-4a3 3 0 0 1-6 0H2V9a3 3 0 0 1 3-3zm1 2v3h4V8zm6 0v3h4.500L15 8z',
+  calidad: 'M3 14h4v7H3zm7-5h4v12h-4zm7-6h4v18h-4z',
   sol: 'M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM11 1.500h2v4h-2zm0 17h2v4h-2zM1.500 11h4v2h-4zm17 0h4v2h-4zM4 5.400 5.400 4l2.900 2.900-1.400 1.400zm11.700 11.700 1.400-1.400L20 18.600 18.600 20zM4 18.600l2.900-2.900 1.400 1.400L5.400 20zM15.700 6.900 18.600 4 20 5.400l-2.900 2.900z',
   nubes: CLOUD,
   lluvia: CLOUD + 'M8 18.500h1.800l-1 4H7zm4 0h1.800l-1 4H11zm4 0h1.800l-1 4H15z',

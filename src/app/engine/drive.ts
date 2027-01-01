@@ -1,6 +1,6 @@
 import { Group } from 'three';
 import { CURRO, EDGE, FenceEdge, FRAGA, HOME, Spot, SUMMIT } from '../data/map';
-import { Obstacle, OBSTACLES } from './flora';
+import { Obstacle, obstaclesNear } from './flora';
 import { JeepModel, jeepModel, WHEEL_R, WHEELS } from './models/jeep';
 import { Gate, GATE_HALF } from './models/scenery';
 import { ground, Surface, surfaceAt } from './terrain';
@@ -57,15 +57,10 @@ export class Jeep {
   private spin = 0;
   private rattle = 0;
   private readonly model: JeepModel = jeepModel();
-  private readonly grid = new Map<string, Obstacle[]>();
 
   constructor() {
     this.root = this.model.root;
     this.root.rotation.order = 'YXZ';
-    for (const o of [...OBSTACLES, ...BIG]) {
-      const key = `${Math.floor(o.x / 6)},${Math.floor(o.z / 6)}`;
-      this.grid.set(key, [...(this.grid.get(key) ?? []), o]);
-    }
     this.place(HOME.x, HOME.z, HOME.yaw);
   }
 
@@ -155,17 +150,11 @@ export class Jeep {
       if (Math.abs(this[axis]) <= EDGE) continue;
       this.hit(-Math.sign(this[axis]) * Number(axis === 'x'), -Math.sign(this[axis]) * Number(axis === 'z'), Math.abs(this[axis]) - EDGE);
     }
-    const c = Math.floor(this.x / 6);
-    const r = Math.floor(this.z / 6);
-    for (let i = -1; i <= 1; i++) {
-      for (let j = -1; j <= 1; j++) {
-        for (const o of this.grid.get(`${c + i},${r + j}`) ?? []) {
-          const dx = this.x - o.x;
-          const dz = this.z - o.z;
-          const d = Math.hypot(dx, dz) || 0.01;
-          if (d < o.r + BODY) this.hit(dx / d, dz / d, o.r + BODY - d);
-        }
-      }
+    for (const o of [...obstaclesNear(this.x, this.z), ...BIG]) {
+      const dx = this.x - o.x;
+      const dz = this.z - o.z;
+      const d = Math.hypot(dx, dz) || 0.01;
+      if (d < o.r + BODY) this.hit(dx / d, dz / d, o.r + BODY - d);
     }
     // Muro del curro, menos la entrada
     const dx = this.x - CURRO.x;
