@@ -75,6 +75,35 @@ export class Shape {
     return this.add(new TorusGeometry(r, thick, [4, 5, 9][detail], [10, 16, 30][detail]), color, x, y, z, t);
   }
 
+  /** Cuerpo de perfil continuo, de un extremo a otro del plano yz. Cada anillo: [y, z, medio ancho, medio grueso] */
+  loft(rings: number[][], color: ColorRepresentation, x = 0, y = 0, z = 0, t?: Turn): this {
+    const sides = [6, 10, 16][detail];
+    const at: number[] = [];
+    const index: number[] = [];
+    rings.forEach(([cy, cz, w, h], i) => {
+      const a = rings[Math.max(0, i - 1)];
+      const b = rings[Math.min(rings.length - 1, i + 1)];
+      const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const [ty, tz] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+      for (let k = 0; k < sides; k++) {
+        const turn = (k / sides) * Math.PI * 2;
+        at.push(Math.cos(turn) * w, cy + tz * Math.sin(turn) * h, cz - ty * Math.sin(turn) * h);
+        if (!i) continue;
+        const [p, q] = [(i - 1) * sides, i * sides];
+        const n = (k + 1) % sides;
+        index.push(p + k, p + n, q + k, p + n, q + n, q + k);
+      }
+    });
+    // Tapas
+    const last = (rings.length - 1) * sides;
+    const tip = rings.length * sides;
+    at.push(0, rings[0][0], rings[0][1], 0, rings[rings.length - 1][0], rings[rings.length - 1][1]);
+    for (let k = 0; k < sides; k++) index.push(tip, (k + 1) % sides, k, tip + 1, last + k, last + ((k + 1) % sides));
+    const geo = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(at), 3)).setIndex(index);
+    geo.computeVertexNormals();
+    return this.add(geo, color, x, y, z, t);
+  }
+
   build(): BufferGeometry {
     return mergeGeometries(this.parts);
   }
