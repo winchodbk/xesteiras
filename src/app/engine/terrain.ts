@@ -1,5 +1,5 @@
 import { Cover, coverOf } from '../data/cover';
-import { corners, CURRO, EDGE, HALF, HOME, inStand, PARCELS, Spot, SUMMIT } from '../data/map';
+import { CURRO, EDGE, HALF, HOME, inStand, outline, PARCELS, Spot, SUMMIT } from '../data/map';
 import { RELIEF, TRACKS } from '../data/relief';
 
 /** Lado de cada casilla del suelo, y casillas por lado */
@@ -170,32 +170,67 @@ export function nearestTrack(x: number, z: number): Spot & { yaw: number } {
 
 // --- Zonas ---
 
-/** Dentro de un polígono convexo; margin positivo lo encoge */
-export function inside(poly: Spot[], x: number, z: number, margin = 0): boolean {
-  return poly.every((a, i) => {
-    const b = poly[(i + 1) % poly.length];
-    const long = Math.hypot(b.x - a.x, b.z - a.z);
-    return ((b.x - a.x) * (z - a.z) - (b.z - a.z) * (x - a.x)) / long > margin;
-  });
+/** Punto del borde de un polígono más cercano, y a qué distancia */
+export function border(poly: Spot[], x: number, z: number): Spot & { d: number } {
+  let best = { x, z, d: Infinity };
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[j];
+    const b = poly[i];
+    const q = nearOn(a, b, x, z);
+    const d = Math.hypot(x - q.x, z - q.z);
+    if (d < best.d) best = { ...q, d };
+  }
+  return best;
 }
 
-/** Mete un punto en el polígono, a cierta distancia de los bordes */
-export function keepInside(poly: Spot[], p: Spot, margin: number): void {
-  for (let i = 0; i < poly.length; i++) {
+/** Punto de un segmento más cercano a otro */
+export function nearOn(a: Spot, b: Spot, x: number, z: number): Spot {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+  return { x: a.x + dx * t, z: a.z + dz * t };
+}
+
+/** Dentro de un polígono cualquiera */
+export function inside(poly: Spot[], x: number, z: number): boolean {
+  let odd = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const a = poly[i];
-    const b = poly[(i + 1) % poly.length];
-    const long = Math.hypot(b.x - a.x, b.z - a.z);
-    const nx = -(b.z - a.z) / long;
-    const nz = (b.x - a.x) / long;
-    const d = (p.x - a.x) * nx + (p.z - a.z) * nz;
-    if (d >= margin) continue;
-    p.x += nx * (margin - d);
-    p.z += nz * (margin - d);
+    const b = poly[j];
+    if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) odd = !odd;
+  }
+  return odd;
+}
+
+/** Mete un punto en el polígono, a cierta distancia del borde */
+export function keepInside(poly: Spot[], p: Spot, margin: number): void {
+  const q = border(poly, p.x, p.z);
+  const sign = inside(poly, p.x, p.z) ? 1 : -1;
+  if (sign > 0 && q.d >= margin) return;
+  const d = q.d || 0.01;
+  p.x = q.x + ((p.x - q.x) / d) * margin * sign;
+  p.z = q.z + ((p.z - q.z) / d) * margin * sign;
+  if (inside(poly, p.x, p.z)) return;
+  // En una punta estrecha se sale por el otro lado: hacia el centro hasta volver a entrar
+  const c = { x: poly.reduce((n, v) => n + v.x, 0) / poly.length, z: poly.reduce((n, v) => n + v.z, 0) / poly.length };
+  const far = Math.hypot(c.x - p.x, c.z - p.z);
+  for (let t = 0.5; t <= far; t += 0.5) {
+    const at = { x: p.x + ((c.x - p.x) / far) * t, z: p.z + ((c.z - p.z) / far) * t };
+    if (!inside(poly, at.x, at.z) || border(poly, at.x, at.z).d < margin) continue;
+    Object.assign(p, at);
+    return;
   }
 }
 
-const LANDS = PARCELS.map((_, i) => corners(i));
-export const inParcels = (x: number, z: number, margin = 0) => LANDS.some((p) => inside(p, x, z, -margin));
+const LANDS = PARCELS.map((_, i) => {
+  const poly = outline(i);
+  const xs = poly.map((p) => p.x);
+  const zs = poly.map((p) => p.z);
+  return { poly, west: Math.min(...xs), east: Math.max(...xs), north: Math.min(...zs), south: Math.max(...zs) };
+});
+const inParcels = (x: number, z: number) => LANDS.some((l) => x > l.west && x < l.east && z > l.north && z < l.south && inside(l.poly, x, z));
+/** Distancia a la valla más cercana, haya parcela o todavía no */
+export const fenceGap = (x: number, z: number) => Math.min(...LANDS.map((l) => (x < l.west - 3 || x > l.east + 3 || z < l.north - 3 || z > l.south + 3 ? 99 : border(l.poly, x, z).d)));
 
 /** Lo que cubre el suelo: lo de la foto y, en los cercados, además el pasto que abren los caballos */
 export type Land = Cover | 'pasto';

@@ -1,10 +1,10 @@
 import { Group } from 'three';
 import { ageOf, isAdult, isFoal } from '../core/genetics';
 import { Save } from '../core/models';
-import { corners, perimeter, Spot } from '../data/map';
+import { centerOf, outline, perimeter, Spot } from '../data/map';
 import { HorseModel } from './models/horse';
 import { bushes, obstaclesNear } from './flora';
-import { ground, keepInside, landAt } from './terrain';
+import { border, ground, inside, keepInside, landAt } from './terrain';
 
 export interface Walker extends Spot {
   id: number;
@@ -53,8 +53,8 @@ export class Herds {
     this.groups = s.herds.map((m) => {
       const old = this.groups.find((g) => g.id === m.id);
       if (old) return Object.assign(old, { stallion: m.stallion });
-      const p = this.spot(m.parcel, 14);
-      return { ...p, id: m.id, parcel: m.parcel, stallion: m.stallion, goal: this.spot(m.parcel, 14), wait: 10 };
+      const p = this.spot(m.parcel, 10);
+      return { ...p, id: m.id, parcel: m.parcel, stallion: m.stallion, goal: this.spot(m.parcel, 10), wait: 10 };
     });
     const alive = new Set(s.horses.map((h) => h.id));
     for (let i = this.walkers.length - 1; i >= 0; i--) {
@@ -108,7 +108,7 @@ export class Herds {
         g.x += ((g.goal.x - g.x) / d) * step;
         g.z += ((g.goal.z - g.z) / d) * step;
       } else if (g.wait < 0) {
-        g.goal = this.spot(g.parcel, 13);
+        g.goal = this.spot(g.parcel, 10);
         g.wait = 20 + Math.random() * 30;
       }
     }
@@ -141,7 +141,7 @@ export class Herds {
     const mother = w.foal ? this.walkers.find((o) => o.id === w.dam && o.herd === w.herd) : undefined;
     if (w.wait < 0) {
       // Las crías, pegadas a la madre; los machos sueltos, a cierta distancia del que manda
-      const hub = mother ?? (w.stray && this.strays ? { x: (this.strays.a.x + this.strays.b.x) / 2 + this.strays.out.x * 13, z: (this.strays.a.z + this.strays.b.z) / 2 + this.strays.out.z * 13 } : g);
+      const hub = mother ?? (w.stray && this.strays ? { x: this.strays.mid.x + this.strays.out.x * 13, z: this.strays.mid.z + this.strays.out.z * 13 } : g);
       const wide = mother ? 2 : w.id === g.stallion ? 3 : w.male ? 15 : 9;
       // Mejor en un claro que entre los pinos
       for (let tries = 0; tries < 4; tries++) {
@@ -164,7 +164,7 @@ export class Herds {
       }
       w.wait = mother ? 3 + Math.random() * 5 : 7 + Math.random() * 14;
     }
-    if (!w.stray) keepInside(corners(g.parcel), w.goal, 2);
+    if (!w.stray) keepInside(outline(g.parcel), w.goal, 2);
     const d = near(w, w.goal);
     const pace = d < 0.4 ? 0 : fast || d > 14 ? 4.6 : mother && d > 4 ? 3 : 0.9;
     w.speed += (pace - w.speed) * Math.min(1, dt * 3);
@@ -188,22 +188,21 @@ export class Herds {
         w.z += ((w.z - o.z) / gap) * dt * 1.5;
       }
     }
-    if (!w.stray) keepInside(corners(g.parcel), w, 1.4);
+    if (!w.stray) keepInside(outline(g.parcel), w, 1.4);
   }
 
   private spot(parcel: number, margin: number): Spot {
-    const c = corners(parcel);
-    const p = { x: 0, z: 0 };
-    let sum = 0;
-    for (const q of c) {
-      const k = Math.random() ** 1.5 + 0.05;
-      p.x += q.x * k;
-      p.z += q.z * k;
-      sum += k;
+    const poly = outline(parcel);
+    const xs = poly.map((q) => q.x);
+    const zs = poly.map((q) => q.z);
+    const [west, north] = [Math.min(...xs), Math.min(...zs)];
+    const p = centerOf(parcel);
+    for (let tries = 0; tries < 30; tries++) {
+      const x = west + Math.random() * (Math.max(...xs) - west);
+      const z = north + Math.random() * (Math.max(...zs) - north);
+      if (inside(poly, x, z) && border(poly, x, z).d > margin) return { x, z };
     }
-    p.x /= sum;
-    p.z /= sum;
-    keepInside(c, p, margin);
+    keepInside(poly, p, 4);
     return p;
   }
 }

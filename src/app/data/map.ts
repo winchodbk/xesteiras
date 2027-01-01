@@ -1,4 +1,5 @@
 import { Species } from '../core/models';
+import { ENCLOSURES, GROUNDS } from './fences';
 
 export interface Spot {
   x: number;
@@ -17,7 +18,7 @@ export const SUMMIT: Spot = { x: -63.2, z: 88 };
 /** Los rodales de madera, en dos filas */
 export const FRAGA = { x: 134, z: -137, radius: 17 };
 export const WOODPILE: Spot = { x: 124, z: -123 };
-export const HOME: Spot & { yaw: number } = { x: 46.5, z: -88, yaw: 0.4 };
+export const HOME: Spot & { yaw: number } = { x: 45, z: -88, yaw: 0.15 };
 
 /** Nombres reales de parajes de alrededor, para el mapa */
 export const LANDMARKS: (Spot & { name: string })[] = [
@@ -29,27 +30,19 @@ export const LANDMARKS: (Spot & { name: string })[] = [
   { name: 'Fiáns', x: -58.3, z: -41.1 },
 ];
 
-/** Esquinas de las parcelas, puestas para que las pistas crucen cada linde pocas veces y lejos unas de otras */
-const NODES: [number, number][] = [
-  [2, -72], [52, -90], [99, -88], [144, -91],
-  [-15, -25], [24, -31], [101, -25], [141, -25],
-  [-20, 22], [31, 16], [109, 19],
-];
-
 export interface Parcel {
   name: string;
-  nodes: number[];
   /** Lo que cuesta cercarla */
   price: number;
 }
 
 /** Cada parcela es la querencia de una manada. Se cercan en este orden. */
 export const PARCELS: Parcel[] = [
-  { name: 'Pedra da Auga', nodes: [1, 2, 6, 5], price: 0 },
-  { name: 'O Castelo', nodes: [0, 1, 5, 4], price: 700 },
-  { name: 'Foxo Vello', nodes: [5, 6, 10, 9], price: 1500 },
-  { name: 'Campos Longos', nodes: [2, 3, 7, 6], price: 2800 },
-  { name: 'Tres Leguiñas', nodes: [4, 5, 9, 8], price: 4500 },
+  { name: 'Pedra da Auga', price: 0 },
+  { name: 'O Castelo', price: 700 },
+  { name: 'Foxo Vello', price: 1500 },
+  { name: 'Campos Longos', price: 2800 },
+  { name: 'Tres Leguiñas', price: 4500 },
 ];
 /** Caballos adultos que mantiene cada parcela: la hierba de un verano y lo que da el toxo, entero */
 export const GRASS_FEEDS = 8.5;
@@ -57,53 +50,49 @@ export const GORSE_FEEDS = 4;
 /** Con el toxo a medio comer, que es lo normal */
 export const PARCEL_FEEDS = GRASS_FEEDS + GORSE_FEEDS / 2;
 
-const EDGE_NAMES: Record<string, string> = {
-  '1-2': 'linde del curro', '2-6': 'linde de la Pedra da Auga', '5-6': 'linde del Foxo', '1-5': 'linde del Castelo',
-  '0-1': 'cabecera del Castelo', '0-4': 'ladera de Fiáns', '4-5': 'linde de la Portela', '6-10': 'ladera del Foxo', '9-10': 'vaguada del Foxo',
-  '5-9': 'regato del Foxo', '2-3': 'pista de Campos Longos', '3-7': 'linde de Portelacima', '6-7': 'ladera del Muíño', '8-9': 'ladera de Masteiro', '4-8': 'linde de las Leguiñas',
+/** Tramos de valla, por el borde de las pistas. Los nombres, en femenino: «la linde de…» */
+const SIDE_NAMES: Record<string, string> = {
+  p0a: 'pista de la Pedra', p0b: 'linde del curro', p0c: 'cabecera del curro', p0d: 'pista de la Auga', p0e: 'linde del Muíño', p0f: 'senda de la Auga',
+  p1a: 'vuelta del curro', p1d: 'pista del Castelo', p1e: 'vaguada del Castelo', p1f: 'pista de la Portela', p1g: 'ladera de Fiáns',
+  p2b: 'pista del Foxo', p2c: 'hondonada del Foxo', p2d: 'ladera de Masteiro', p2e: 'ribera del Foxo',
+  p3b: 'cabecera de Campos Longos', p3c: 'linde de Portelacima', p3d: 'bajada de Campos Longos', p4b: 'pista de las Leguiñas', p4c: 'linde de las Leguiñas',
 };
+
+/** Paso canadiense: atraviesa el camino, que va hacia yaw */
+export interface Gate extends Spot {
+  yaw: number;
+}
 
 export interface FenceEdge {
   id: string;
   name: string;
   /** Parcela que cierra */
   parcel: number;
-  a: Spot;
-  b: Spot;
+  /** Por dónde va la valla; se corta en los pasos */
+  lines: Spot[][];
+  gates: Gate[];
+  /** Dónde se mira en la ronda */
+  mid: Spot;
   /** Hacia fuera del cercado */
   out: Spot;
 }
 
-const spot = (i: number): Spot => ({ x: NODES[i][0], z: NODES[i][1] });
-export const corners = (parcel: number): Spot[] => PARCELS[parcel].nodes.map(spot);
+const spots = (v: number[]): Spot[] => Array.from({ length: v.length / 2 }, (_, i) => ({ x: v[i * 2], z: v[i * 2 + 1] }));
+const OUTLINES = GROUNDS.map(spots);
+/** Contorno de una parcela, por dentro de la valla */
+export const outline = (parcel: number): Spot[] => OUTLINES[parcel];
 export const centerOf = (parcel: number): Spot => {
-  const c = corners(parcel);
+  const c = outline(parcel);
   return { x: c.reduce((s, p) => s + p.x, 0) / c.length, z: c.reduce((s, p) => s + p.z, 0) / c.length };
 };
 
-/** Vallas que cierran las primeras n parcelas: los lados que no comparten dos de ellas */
-export function perimeter(n: number): FenceEdge[] {
-  const sides = new Map<string, FenceEdge | null>();
-  for (let parcel = 0; parcel < n; parcel++) {
-    const { nodes } = PARCELS[parcel];
-    const mid = centerOf(parcel);
-    nodes.forEach((from, i) => {
-      const to = nodes[(i + 1) % nodes.length];
-      const id = from < to ? `${from}-${to}` : `${to}-${from}`;
-      if (sides.has(id)) {
-        sides.set(id, null);
-        return;
-      }
-      const a = spot(from);
-      const b = spot(to);
-      const long = Math.hypot(b.x - a.x, b.z - a.z);
-      let out = { x: (b.z - a.z) / long, z: (a.x - b.x) / long };
-      if ((a.x - mid.x) * out.x + (a.z - mid.z) * out.z < 0) out = { x: -out.x, z: -out.z };
-      sides.set(id, { id, name: EDGE_NAMES[id] ?? 'linde', parcel, a, b, out });
-    });
-  }
-  return [...sides.values()].filter((e): e is FenceEdge => !!e);
-}
+const PERIMETERS: FenceEdge[][] = ENCLOSURES.map((sides) =>
+  sides.map(({ id, lines, gates, mid, out }) => ({
+    id, name: SIDE_NAMES[id] ?? 'linde', parcel: Number(id[1]), lines: lines.map(spots), gates: gates.map(([x, z, yaw]) => ({ x, z, yaw })), mid: { x: mid[0], z: mid[1] }, out: { x: out[0], z: out[1] },
+  })),
+);
+/** Vallas que cierran las primeras n parcelas juntas */
+export const perimeter = (n: number): FenceEdge[] => PERIMETERS[n - 1];
 
 /** Medio lado de cada rodal */
 const STAND = { x: 5.6, z: 5.2 };

@@ -1,13 +1,12 @@
 import { CanvasTexture, Group, Mesh, MeshBasicMaterial, Object3D, RingGeometry, Scene, Sprite, SpriteMaterial, SRGBColorSpace } from 'three';
 import { Save, SeasonId } from '../core/models';
-import { perimeter, Spot } from '../data/map';
+import { FenceEdge, perimeter, Spot } from '../data/map';
 import { Daylight } from './daylight';
-import { Barrier } from './drive';
 import { Flora, flora, houses } from './flora';
 import { groundMesh, groundPaint } from './ground';
 import { Herds } from './herds';
 import { bake } from './models/shape';
-import { curroModel, fenceModel, gatesOf, houseModel, summitModel, woodpileModel } from './models/scenery';
+import { curroModel, fenceModel, houseModel, summitModel, woodpileModel } from './models/scenery';
 import { ground } from './terrain';
 import { Atmosphere } from './weather';
 
@@ -47,7 +46,7 @@ export class World {
   readonly herds = new Herds();
   readonly air = new Atmosphere();
   readonly dynamic = new Group();
-  barriers: Barrier[] = [];
+  barriers: FenceEdge[] = [];
   private readonly soil = groundMesh();
   private plants?: Flora;
   private gorse: number[] = [];
@@ -91,11 +90,11 @@ export class World {
       this.scene.remove(f.root);
       this.fences.delete(id);
     }
-    this.barriers = edges.map((edge) => {
-      const gates = gatesOf(edge);
+    this.barriers = edges;
+    for (const edge of edges) {
       const { health } = s.fence[edge.id];
-      // Se rehace solo cuando el desgaste se nota
-      const look = String(health <= 0 ? 0 : 1 + Math.floor(health / 12));
+      // Se rehace solo cuando el desgaste se nota, o al ampliar: cambian los remates y los pasos
+      const look = `${s.parcels}-` + (health <= 0 ? 0 : 1 + Math.floor(health / 12));
       const old = this.fences.get(edge.id);
       if (old?.look !== look) {
         if (old) {
@@ -103,12 +102,11 @@ export class World {
           old.root.traverse((o) => o instanceof Mesh && o.geometry.dispose());
         }
         const root = new Group();
-        root.add(...bake([fenceModel(edge, gates, health)], 400));
+        root.add(...bake([fenceModel(edge, health)], 400));
         this.scene.add(root);
         this.fences.set(edge.id, { root, look });
       }
-      return { edge, gates };
-    });
+    }
   }
 
   /** Globos sobre lo que falta por mirar hoy */

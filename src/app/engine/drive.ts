@@ -2,8 +2,8 @@ import { Group } from 'three';
 import { CURRO, EDGE, FenceEdge, HOME, Spot, SUMMIT, WOODPILE } from '../data/map';
 import { Obstacle, obstaclesNear } from './flora';
 import { JeepModel, jeepModel, WHEEL_R, WHEELS } from './models/jeep';
-import { Gate, GATE_HALF } from './models/scenery';
-import { ground, Surface, surfaceAt } from './terrain';
+import { GATE_HALF } from './models/scenery';
+import { ground, nearOn, Surface, surfaceAt } from './terrain';
 
 /** Agarre lateral, roce, velocidad punta y fuerza del motor en cada suelo */
 const GROUND: Record<Surface, { grip: number; drag: number; top: number; power: number; shake: number }> = {
@@ -21,11 +21,6 @@ export interface Controls {
   /** De -1 (izquierda) a 1 */
   steer: number;
   brake: boolean;
-}
-
-export interface Barrier {
-  edge: FenceEdge;
-  gates: Gate[];
 }
 
 const BIG: Obstacle[] = [
@@ -46,7 +41,7 @@ export class Jeep {
   surface: Surface = 'pista';
   /** Lo fuerte del último golpe, para que suene; se pone a 0 al leerlo */
   bump = 0;
-  barriers: Barrier[] = [];
+  barriers: FenceEdge[] = [];
   /** Troncos de los rodales, que cambian con lo plantado */
   trunks: Obstacle[] = [];
   private vx = 0;
@@ -168,14 +163,21 @@ export class Jeep {
       this.hit((dx / d) * out, (dz / d) * out, BODY + 0.4 - (d - CURRO.radius) * out);
     }
     // Vallas: se pasa solo por los pasos canadienses
-    for (const { edge: e, gates } of this.barriers) {
-      const long = Math.hypot(e.b.x - e.a.x, e.b.z - e.a.z);
-      const t = ((this.x - e.a.x) * (e.b.x - e.a.x) + (this.z - e.a.z) * (e.b.z - e.a.z)) / long ** 2;
-      if (t < 0 || t > 1 || gates.some((g) => Math.abs(g.t - t) * long < g.half - 0.5)) continue;
-      const was = (from.x - e.a.x) * e.out.x + (from.z - e.a.z) * e.out.z < 0 ? -1 : 1;
-      const now = ((this.x - e.a.x) * e.out.x + (this.z - e.a.z) * e.out.z) * was;
-      if (now < BODY) this.hit(e.out.x * was, e.out.z * was, BODY - now);
-    }
+    for (const { lines } of this.barriers) for (const line of lines) for (let i = 1; i < line.length; i++) this.fence(line[i - 1], line[i], from);
+  }
+
+  /** Choca con un trozo de valla y se queda en el lado del que venía */
+  private fence(a: Spot, b: Spot, from: Spot): void {
+    const q = nearOn(a, b, this.x, this.z);
+    const dx = this.x - q.x;
+    const dz = this.z - q.z;
+    const d = Math.hypot(dx, dz) || 0.01;
+    if (d > 3) return;
+    const side = (p: Spot) => (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x);
+    const path = (p: Spot) => (this.x - from.x) * (p.z - from.z) - (this.z - from.z) * (p.x - from.x);
+    // La ha atravesado en este paso: se le devuelve a su lado
+    if (side(from) * side(this) < 0 && path(a) * path(b) < 0) this.hit(-dx / d, -dz / d, d + BODY);
+    else if (d < BODY) this.hit(dx / d, dz / d, BODY - d);
   }
 
   /** Empuja hacia fuera y se come la velocidad que iba contra el obstáculo */

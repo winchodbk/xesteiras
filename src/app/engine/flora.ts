@@ -1,11 +1,11 @@
 import { BufferGeometry, ConeGeometry, Group, IcosahedronGeometry, InstancedMesh, Object3D, OctahedronGeometry } from 'three';
 import { SeasonId, Species } from '../core/models';
 import { HOUSES } from '../data/cover';
-import { CURRO, HALF, HOME, inStand, PARCELS, corners, Spot, SUMMIT, WOODPILE } from '../data/map';
+import { CURRO, HALF, HOME, inStand, outline, PARCELS, Spot, SUMMIT, WOODPILE } from '../data/map';
 import { detail, Leafy, Paint } from './models/paint';
 import { Palette, PALETTES } from './models/season';
 import { Shape } from './models/shape';
-import { altitude, dice, ground, inside, landAt, ripple, trackGap } from './terrain';
+import { altitude, dice, fenceGap, ground, inside, landAt, ripple, trackGap } from './terrain';
 
 /** Algo contra lo que choca el coche */
 export interface Obstacle extends Spot {
@@ -65,7 +65,7 @@ export const houses = HOUSES.filter((h) => trackGap(h.x, h.z) > 2.6);
 const sites = (() => {
   const rnd = dice(21);
   const clear = (x: number, z: number, gap: number) =>
-    trackGap(x, z) > gap && Math.hypot(x - CURRO.x, z - CURRO.z) > 21 && Math.hypot(x - HOME.x, z - HOME.z) > 6 && Math.hypot(x - SUMMIT.x, z - SUMMIT.z) > 9 && !inStand(x, z, 2.2) && Math.hypot(x - WOODPILE.x, z - WOODPILE.z) > 4 && houses.every((h) => Math.hypot(x - h.x, z - h.z) > 4);
+    trackGap(x, z) > gap && Math.hypot(x - CURRO.x, z - CURRO.z) > 21 && Math.hypot(x - HOME.x, z - HOME.z) > 6 && Math.hypot(x - SUMMIT.x, z - SUMMIT.z) > 9 && !inStand(x, z, 2.2) && Math.hypot(x - WOODPILE.x, z - WOODPILE.z) > 4 && houses.every((h) => Math.hypot(x - h.x, z - h.z) > 4) && fenceGap(x, z) > gap - 1.5;
   /** Recorre el monte en cuadrícula, con cada punto movido al azar: reparte sin amontonar */
   const sow = (step: number, gap: number, put: (x: number, z: number) => void) => {
     for (let x = step / 2 - HALF; x < HALF; x += step) {
@@ -101,14 +101,14 @@ const sites = (() => {
   const shrubs: Record<Shrub, Plant[]> = { toxo: [], brezo: [], helecho: [], hierba: [] };
   /** Toxo de cada parcela, el que comen los caballos */
   const gorse: Plant[][] = PARCELS.map(() => []);
-  const fields = PARCELS.map((_, i) => corners(i));
+  const fields = PARCELS.map((_, i) => outline(i));
   sow(2.1, 2.3, (x, z) => {
     const land = landAt(x, z);
     const roll = rnd();
     const size = 0.7 + rnd() * 0.8;
     if (land === 'toxo') {
       if (roll > 0.82) return;
-      const parcel = fields.findIndex((f) => inside(f, x, z, 0.8));
+      const parcel = fields.findIndex((f) => inside(f, x, z));
       if (roll > 0.68) shrubs.brezo.push(plant(x, z, size));
       else if (parcel >= 0) gorse[parcel].push(plant(x, z, size));
       else shrubs.toxo.push(plant(x, z, size));

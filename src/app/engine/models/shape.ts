@@ -16,6 +16,8 @@ export interface Turn {
   rx?: number;
   ry?: number;
   rz?: number;
+  /** Orden de los giros; en YXZ, rx inclina a lo largo de la pieza ya orientada */
+  order?: 'XYZ' | 'YXZ';
   sx?: number;
   sy?: number;
   sz?: number;
@@ -31,7 +33,7 @@ export class Shape {
     geo.applyMatrix4(
       new Matrix4().compose(
         new Vector3(x, y, z),
-        new Quaternion().setFromEuler(new Euler(t.rx ?? 0, t.ry ?? 0, t.rz ?? 0)),
+        new Quaternion().setFromEuler(new Euler(t.rx ?? 0, t.ry ?? 0, t.rz ?? 0, t.order)),
         new Vector3(t.sx ?? 1, t.sy ?? 1, t.sz ?? 1),
       ),
     );

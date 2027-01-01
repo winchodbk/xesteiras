@@ -262,7 +262,7 @@ function wear(s: Save, lost: boolean): void {
   for (const e of edges) s.fence[e.id].health = clamp(s.fence[e.id].health - (between(0.6, 2.2) + storm) * seasonOf(s.day).wear * crowd);
   // La jornada perdida en una fuga no trae otra; ni la víspera de la Rapa
   if (lost || s.escape || daysToRapa(s.day) === 0) return;
-  for (const e of edges.sort(() => Math.random() - 0.5)) {
+  for (const e of [...edges].sort(() => Math.random() - 0.5)) {
     const { health } = s.fence[e.id];
     if (health >= WEAK || Math.random() > ((WEAK - health) / WEAK) * 0.35) continue;
     const near = s.horses.filter((h) => h.seen && s.herds.find((m) => m.id === h.herd)?.parcel === e.parcel);

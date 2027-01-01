@@ -31,7 +31,7 @@ npm run build:pages  # build estático en dist/xesteiras/browser, válido en cua
 
 El tiempo solo pasa con **Siguiente jornada**: 8 por estación, 32 al año. Los caballos pastan, paren y se apañan solos; asomarse evita sorpresas.
 
-- **Ronda**: pasar con el coche junto a los globos. Tensa las vallas, enseña cómo están y descubre a los potros. Es opcional.
+- **Ronda**: pasar con el coche junto a los globos; los hitos naranjas del minimapa son los tramos de valla sin revisar. Tensa las vallas, enseña cómo están y descubre a los potros. Es opcional.
 - **Toxo**: los caballos lo ramonean, más cuanta menos hierba hay. Se ve menguar en cada parcela y rebrota en primavera.
 - **Fuga**: si una valla floja cede, hay que pagar el arreglo y se pierde la jornada.
 - **Madera**: seis rodales. El primer día del otoño viene el maderista y ofrece por los maduros, con precios que cambian cada año. Si aceptas, su cuadrilla los corta y eliges qué replantar; si no, siguen creciendo.
@@ -68,6 +68,7 @@ Todo está en `data/` y `core/`, con nombre propio, para poder afinarlo.
 - Toxo: cada caballo come de 0,05 puntos por jornada en primavera a 0,2 en invierno; rebrota de 3 a 0,5, más cuanto más comido está. Con 10 caballos se queda a la mitad; con 14 o más se acaba.
 
 **Vallas**
+- El cierre va siempre por el borde de una pista. Solo hay paso canadiense donde un camino entra en el cercado, y siempre atravesado. Lo calcula `python3 tools/bake-fences.py`: hay que volver a lanzarlo si cambian las pistas.
 - Pierden entre 1 y 5 puntos por jornada, más con lluvia, en invierno, con sobrepasto o con machos de más. Por debajo de 45 pueden ceder.
 - Pasar cerca suma 9 puntos; reforzar cuesta 0,90 € por punto; la fuga, 90 € más 20 € por caballo y la jornada entera. Si no llega el dinero, se queda a deber.
 
@@ -93,7 +94,7 @@ src/app/
     genetics.ts              Casta, capas, parentesco y cría
     persistence.service.ts   Único sitio que toca localStorage
     audio, detail, toast     Música y efectos sintetizados, calidad gráfica y avisos (*.service.ts)
-  data/     Contenido: calendario, mapa, capas, nombres, hitos, relief.ts (relieve y pistas) y cover.ts (lo que cubre el suelo)
+  data/     Contenido: calendario, mapa, capas, nombres, hitos, relief.ts (relieve y pistas), cover.ts (lo que cubre el suelo) y fences.ts (cierres, generado)
   engine/   Three.js
     game.service.ts          Une partida y motor: modos, gestos y paso de jornada
     drive.ts                 Física del todoterreno
@@ -116,4 +117,5 @@ Cada push a `master` o `main` compila y publica con `.github/workflows/pages.yml
 
 - Relieve: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), con datos de EU-DEM y SRTM.
 - Cubierta del suelo y casas: calcadas a mano de la ortofoto [PNOA](https://pnoa.ign.es), © Instituto Geográfico Nacional, CC BY 4.0. Dentro de los cercados se mezclan además claros de pasto.
+- Dos sendas que no están en OpenStreetMap, calcadas de la misma ortofoto.
 - Pistas: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), ODbL.

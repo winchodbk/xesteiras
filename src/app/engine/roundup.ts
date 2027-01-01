@@ -1,11 +1,11 @@
 import { Group } from 'three';
-import { corners, CURRO, Spot } from '../data/map';
+import { CURRO, outline, Spot } from '../data/map';
 import { Herds, Walker } from './herds';
 import { Person } from './models/person';
 import { funnel } from './models/scenery';
 import { ground, keepInside } from './terrain';
 
-const FIELD = corners(0);
+const FIELD = outline(0);
 /** Boca del embudo: el caballo que llega aquí ya sabe el camino */
 const MOUTH: Spot = { x: (funnel(-1, 0.85).x + funnel(1, 0.85).x) / 2, z: (funnel(-1, 0.85).z + funnel(1, 0.85).z) / 2 };
 const CATCH = 5.4;

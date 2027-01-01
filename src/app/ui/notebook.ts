@@ -25,7 +25,7 @@ type Tab = 'bitacora' | 'hitos' | 'capas' | 'guia' | 'ajustes';
         }
         @case ('guia') {
           <p><b>Conducir.</b> Con la palanca de la pantalla: arriba acelera, a los lados gira y abajo frena y da marcha atrás. También con WASD o flechas; Espacio es el freno de mano. R te devuelve a la pista, H es el claxon y la rueda acerca y aleja.</p>
-          <p><b>La ronda.</b> Pasa junto a los globos: así tensas las vallas, ves cómo están y descubres los potros. No es obligatoria, pero a la semana sin mirar empiezan los sustos.</p>
+          <p><b>La ronda.</b> Pasa junto a los globos: así tensas las vallas, ves cómo están y descubres los potros. En el minimapa, los hitos naranjas marcan la valla que falta por mirar. No es obligatoria, pero a la semana sin mirar empiezan los sustos.</p>
           <p><b>El año.</b> Primavera, partos. Verano 1, monta. Verano 5, A Rapa. En invierno falta hierba.</p>
           <p><b>El toxo.</b> Los caballos también lo comen, sobre todo cuando escasea la hierba. Rebrota en primavera; con demasiados caballos, se acaba. En Cuidados ves cuánto queda.</p>
           <p><b>La madera.</b> El primer día del otoño viene el maderista y ofrece por los rodales maduros; su cuadrilla los corta. Luego replanta: el eucalipto crece pronto y vale poco, el pino va a medias y el carballo tarda, pero es el que más vale.</p>

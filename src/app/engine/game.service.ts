@@ -77,6 +77,7 @@ export class GameService {
     this.world = new World();
     this.jeep = new Jeep();
     if (before) this.jeep.place(before.x, before.z, before.yaw);
+    this.chart.set({ x: this.jeep.x, z: this.jeep.z, yaw: this.jeep.yaw, horses: [] });
     this.grove = new Grove();
     this.world.scene.add(this.jeep.root, this.grove.root);
     this.mode.set('coche');
@@ -236,7 +237,7 @@ export class GameService {
     const s = this.state.save();
     const visited = this.visited();
     return [
-      ...perimeter(s.parcels).filter((e) => s.fence[e.id] && s.fence[e.id].seen !== s.day).map((e) => ({ id: e.id, kind: 'valla' as const, x: (e.a.x + e.b.x) / 2, z: (e.a.z + e.b.z) / 2 })),
+      ...perimeter(s.parcels).filter((e) => s.fence[e.id] && s.fence[e.id].seen !== s.day).map((e) => ({ id: e.id, kind: 'valla' as const, ...e.mid })),
       ...s.herds.filter((m) => !visited.includes(m.id) && s.horses.some((h) => h.herd === m.id)).map((m) => ({ id: `m${m.id}`, kind: 'manada' as const, ...pos(this.world.herds.centerOf(m.id)) })),
     ];
   }
