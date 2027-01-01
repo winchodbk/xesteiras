@@ -100,15 +100,24 @@ export class RapaPanel {
   template: `
     <app-sheet heading="¡Se escaparon!" [note]="'Cedió la valla de la ' + where()" [closable]="false">
       <div class="row">@for (h of gone(); track h.id) { <span><app-portrait [horse]="h" />{{ h.name }}</span> }</div>
-      <p>Hay que salir a buscarlos y rehacer la valla. Se va la jornada entera: ni ronda, ni nada. {{ state.save().money < cost() ? 'No te llega el dinero; el vecino adelanta las estacas y lo quedas a deber.' : '' }}</p>
-      <footer><button class="main" (click)="game.repair()">Reparar por {{ cost() }} € y perder la jornada</button></footer>
+      @if (state.save().escape?.tried) {
+        <p>Se han desperdigado. Los vecinos los traen y rehacen la valla, pero se va la jornada entera.</p>
+      } @else {
+        <p>Si los traes tú a pie, solo pagas la valla y no pierdes la jornada. A la tercera espantada se desperdigan. Los vecinos no fallan, pero cobran y se va el día.</p>
+      }
+      @if (state.save().money < cost()) { <p>No te llega el dinero; el vecino adelanta las estacas y lo quedas a deber.</p> }
+      <footer>
+        <button [class.main]="state.save().escape?.tried" (click)="game.repair()">Llamar a los vecinos: {{ cost() }} € y la jornada</button>
+        @if (!state.save().escape?.tried) { <button class="main" (click)="game.seek()">Salir a buscarlos: {{ fence }} €</button> }
+      </footer>
     </app-sheet>
   `,
-  styles: `.row { display: flex; gap: 14px; } .row span { display: grid; justify-items: center; font-size: 14px; } footer { display: flex; justify-content: flex-end; } footer button { min-height: 52px; }`,
+  styles: `.row { display: flex; gap: 14px; } .row span { display: grid; justify-items: center; font-size: 14px; } footer { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; } footer button { min-height: 52px; }`,
 })
 export class EscapePanel {
   protected readonly state = inject(GameStateService);
   protected readonly game = inject(GameService);
+  protected readonly fence = COST.repair;
   protected readonly cost = computed(() => repairCost(this.state.save()));
   protected readonly where = computed(() => perimeter(this.state.save().parcels).find((e) => e.id === this.state.save().escape?.edge)?.name ?? '');
   protected readonly gone = computed(() => this.state.save().horses.filter((h) => this.state.save().escape?.horses.includes(h.id)));

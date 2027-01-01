@@ -6,7 +6,7 @@ import { starsOf } from '../core/genetics';
 import * as rules from '../core/rules';
 import { ToastService } from '../core/toast.service';
 import { jornadaOf, seasonOf, TIMBER, YEAR } from '../data/calendar';
-import { centerOf, CURRO, FRAGA, HOME, perimeter, Spot, SUMMIT } from '../data/map';
+import { centerOf, CURRO, FRAGA, HOME, perimeter, Spot, SUMMIT, refuge } from '../data/map';
 import { Jeep } from './drive';
 import { InputService } from './input.service';
 import { Grove } from './grove';
@@ -14,14 +14,17 @@ import { forgetHorses } from './models/horse';
 import { setDetail } from './models/paint';
 import { PALETTES } from './models/season';
 import { Roundup } from './roundup';
+import { Chase, Wanderer } from './wanderer';
 import { SceneService, View } from './scene.service';
 import { altitude, ground, nearestTrack, Surface } from './terrain';
 import { Checkpoint, World } from './world';
 
-export type Panel = 'nada' | 'manada' | 'cuidados' | 'feria' | 'mapa' | 'cuaderno' | 'ajustes' | 'madera' | 'rapa' | 'fuga' | 'ayuda';
-export type Mode = 'coche' | 'rapa' | 'curro';
+export type Panel = 'nada' | 'manada' | 'cuidados' | 'feria' | 'mapa' | 'cuaderno' | 'ajustes' | 'madera' | 'rapa' | 'fuga' | 'extraviado' | 'ayuda';
+export type Mode = 'coche' | 'rapa' | 'curro' | 'arreo';
 
 const near = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
+const advice = (n: number) => (n === 1 ? 'La flecha oscura señala al caballo; la naranja, al portillo. Rodéalo y tráelo.' : 'La flecha oscura señala a los caballos; la naranja, al portillo. Rodéalos y tráelos.');
+const AFOOT = 'Bajar a por él';
 /** Segundos que tarda en pasar la noche */
 const NIGHT = 2.2;
 
@@ -46,6 +49,8 @@ export class GameService {
   /** Posiciones para el mapa, unas pocas veces por segundo */
   readonly chart = signal<{ x: number; z: number; yaw: number; horses: Spot[] }>({ x: 0, z: 0, yaw: 0, horses: [] });
   readonly roundup = signal<{ left: number; inside: number; total: number; ready: boolean } | null>(null);
+  /** El arreo de un extraviado: susto de 0 a 1, espantadas y lo que falta hasta el portillo */
+  readonly chase = signal<Chase | null>(null);
   readonly selected = signal<number | null>(null);
   /** Manadas miradas hoy; las vallas ya lo llevan en la partida */
   private readonly visited = signal<number[]>([]);
@@ -59,6 +64,7 @@ export class GameService {
   private jeep!: Jeep;
   private grove!: Grove;
   private drive?: Roundup;
+  private stray!: Wanderer;
   private hour = 9;
   private night = -1;
   private turned = false;
@@ -79,7 +85,9 @@ export class GameService {
     if (before) this.jeep.place(before.x, before.z, before.yaw);
     this.chart.set({ x: this.jeep.x, z: this.jeep.z, yaw: this.jeep.yaw, horses: [] });
     this.grove = new Grove();
-    this.world.scene.add(this.jeep.root, this.grove.root);
+    this.stray = new Wanderer();
+    this.world.scene.add(this.jeep.root, this.grove.root, this.stray.root);
+    this.chase.set(null);
     this.mode.set('coche');
     this.drive = undefined;
     this.roundup.set(null);
@@ -90,6 +98,7 @@ export class GameService {
       const save = this.state.save();
       untracked(() => {
         this.world.sync(save);
+        this.stray.sync(save);
         this.jeep.barriers = this.world.barriers;
         this.grove.sync(seasonOf(save.day).id, save.woods);
         this.jeep.trunks = this.grove.trunks;
@@ -115,6 +124,7 @@ export class GameService {
       if (this.detail.relax()) this.toast.show('He bajado el nivel de detalle para que vaya fluido. Se cambia en el botón de Calidad.');
     });
     if (s.escape) this.panel.set('fuga');
+    else if (s.lost?.caught) this.panel.set('extraviado');
     else if (this.state.rapaDay()) this.openRapa();
     return () => {
       stopLoop();
@@ -143,18 +153,21 @@ export class GameService {
     else this.audio.motor(null);
     this.grove.update(dt);
     if (mode === 'rapa' && this.drive) this.arrear(dt, dir);
+    if (mode === 'arreo') this.lead(dt, dir);
+    else this.track(dt);
 
     const focus = this.focus();
     const scare = mode === 'coche' ? { x: this.jeep.x, z: this.jeep.z, speed: this.jeep.speed } : null;
     this.world.herds.update(dt, scare, focus, this.view.distance);
     const chosen = this.selected() === null ? undefined : this.world.herds.walkers.find((w) => w.id === this.selected());
     this.world.select(chosen ? { x: chosen.x, z: chosen.z, size: chosen.foal ? 0.8 : 1.25 } : null);
-    this.world.showMarks(mode === 'coche' ? this.pending() : [], dt);
+    const door = this.stray.gate;
+    this.world.showMarks(mode === 'coche' ? this.pending() : mode === 'arreo' && door ? [{ id: 'portillo', kind: 'perdido', ...door.mid }] : [], dt);
     this.world.light.update(this.hour, save.weather, focus, this.view.distance, dt);
     this.world.air.update(dt, save.weather, Math.max(0, 1 - Math.abs(this.hour - 8) / 3), focus);
 
     // La cámara acompaña al coche con pereza y mira al norte en lo demás
-    const looks: Record<Mode, View> = { coche: 'coche', rapa: 'rapa', curro: 'curro' };
+    const looks: Record<Mode, View> = { coche: 'coche', rapa: 'rapa', curro: 'curro', arreo: 'arreo' };
     const back = mode === 'coche' && this.jeep.forward < -0.5;
     this.view.follow(focus, mode === 'coche' ? (back ? this.view.yaw : this.jeep.yaw) : Math.PI, looks[mode], mode === 'coche' ? 0.25 + Math.min(1.25, this.jeep.speed * 0.16) : 2, dt);
     this.view.render(this.world.scene);
@@ -169,6 +182,13 @@ export class GameService {
       const lead = this.jeep.forward * 0.55;
       return { x: this.jeep.x + Math.sin(this.jeep.yaw) * lead, y: this.jeep.y, z: this.jeep.z + Math.cos(this.jeep.yaw) * lead };
     }
+    if (mode === 'arreo') {
+      // Entre el besteiro y el caballo, para no perder a ninguno
+      const { me, target: horse } = this.stray;
+      const k = Math.min(0.5, 9 / Math.max(1, near(me, horse)));
+      const at = { x: me.x + (horse.x - me.x) * k, z: me.z + (horse.z - me.z) * k };
+      return { ...at, y: ground(at.x, at.z) };
+    }
     const at = mode === 'rapa' ? { x: 70 + ((this.drive?.x ?? 70) - 70) * 0.55, z: -74 + ((this.drive?.z ?? -74) + 74) * 0.75 } : { x: CURRO.x, z: CURRO.z };
     return { ...at, y: ground(at.x, at.z) };
   }
@@ -182,9 +202,10 @@ export class GameService {
     this.dash.set({ speed: Math.round(jeep.speed * 4.2), slope, altitude: altitude(jeep.x, jeep.z), low: Math.abs(jeep.slope) > 0.3 && Math.abs(jeep.forward) < 6, surface: jeep.surface });
     this.chart.set({ x: jeep.x, z: jeep.z, yaw: jeep.yaw, horses: this.world.herds.walkers.filter((w) => !w.foal).map(({ x, z }) => ({ x, z })) });
     if (this.drive) this.roundup.set({ left: Math.ceil(this.drive.left), inside: this.drive.inside.length, total: this.drive.total, ready: this.drive.rest <= 0 });
+    this.chase.set(mode === 'arreo' ? this.stray.state : null);
     if (mode === 'coche') {
       this.look();
-      this.prompt.set(near(jeep, FRAGA) < FRAGA.radius + 3 ? 'Ver los rodales' : this.state.rapaDay() && near(jeep, CURRO) < 20 ? 'Empezar A Rapa' : null);
+      this.prompt.set(this.stray.reachable(jeep) ? AFOOT : near(jeep, FRAGA) < FRAGA.radius + 3 ? 'Ver los rodales' : this.state.rapaDay() && near(jeep, CURRO) < 20 ? 'Empezar A Rapa' : null);
     } else this.prompt.set(null);
   }
 
@@ -278,6 +299,131 @@ export class GameService {
     this.toast.show(before ? `El vecino vio ${before === 1 ? 'un potro nuevo' : `${before} potros nuevos`}.` : 'El vecino dice que todo está en orden.');
   }
 
+  // --- Extraviados ---
+
+  /** Con el coche: se oye, se ven las huellas y, si te echas encima, se espanta */
+  private track(dt: number): void {
+    const free = this.mode() === 'coche' && !this.passing();
+    const what = this.stray.graze(dt, free ? this.jeep : null);
+    if (what === 'relincho') this.audio.play('relincho', Math.min(1, near(this.stray.horse, this.jeep) / 62));
+    else if (what && what !== 'dentro') this.spooked(what, 'Lo has espantado con el coche. Para antes y baja a pie.');
+  }
+
+  private spooked(what: 'susto' | 'huida', text: string): void {
+    this.audio.play('relincho');
+    if (what === 'susto') {
+      this.toast.show(text);
+      return;
+    }
+    if (this.mode() === 'arreo' && this.state.save().escape) {
+      this.toast.show('Se han desperdigado por el monte. Habrá que llamar a los vecinos.');
+      this.settle(true);
+      return;
+    }
+    this.toast.show('Se ha perdido monte adentro. Mañana volverá a asomar.');
+    const away = () => this.state.change((s) => s.lost && (s.lost.away = s.day));
+    if (this.mode() === 'arreo') this.ashore(away);
+    else away();
+  }
+
+  private afoot(): void {
+    const { door } = this.stray;
+    if (door) this.herd(() => this.stray.begin(this.jeep, door), 'Ponte detrás y llévalo con calma hacia el portillo.');
+  }
+
+  /** Sale a pie a por los que se han escapado */
+  seek(): void {
+    const s = this.state.save();
+    const edge = perimeter(s.parcels).find((e) => e.id === s.escape?.edge);
+    if (!edge || this.mode() !== 'coche') return;
+    this.panel.set('nada');
+    this.herd(() => {
+      const at = refuge(s.parcels, edge, s.day);
+      const gone = this.world.herds.walkers.filter((w) => w.stray);
+      gone.forEach((w, i) => Object.assign(w, { x: at.x + Math.sin(i * 2.1) * 1.8, z: at.z + Math.cos(i * 2.1) * 1.8, speed: 0 }));
+      // Se llega por la pista, junto a la valla rota
+      const t = nearestTrack(edge.mid.x + edge.out.x * 3, edge.mid.z + edge.out.z * 3);
+      this.jeep.place(t.x, t.z, t.yaw);
+      this.stray.begin(this.jeep, edge, gone);
+    }, advice(s.escape!.horses.length));
+  }
+
+  private herd(begin: () => void, text: string): void {
+    this.selected.set(null);
+    this.fade(() => {
+      begin();
+      this.mode.set('arreo');
+      this.openDoor(this.stray.gate!.id);
+      this.snap();
+      this.toast.show(text);
+    });
+  }
+
+  /** Cuenta los fugados que han vuelto. Si falta alguno, hay que decidir otra vez. */
+  private settle(spooked: boolean): void {
+    const ids = this.stray.returned;
+    this.ashore(() => {
+      const done = this.state.change((s) => rules.bringBack(s, ids, spooked));
+      if (done) this.toast.show('Todos dentro y la valla, rehecha. La jornada sigue.');
+      else this.panel.set('fuga');
+    });
+  }
+
+  private openDoor(id: string | null): void {
+    this.world.door = id;
+    this.world.sync(this.state.save());
+  }
+
+  private lead(dt: number, dir: Spot | null): void {
+    if (this.curtain()) return;
+    const what = this.stray.update(dt, this.walkTo(dir, this.stray.me));
+    if (what === 'dentro') {
+      this.audio.play('fiesta');
+      if (this.state.save().escape) {
+        this.settle(false);
+        return;
+      }
+      this.ashore(() => {
+        this.state.change((s) => s.lost && (s.lost.caught = true));
+        this.panel.set('extraviado');
+      });
+    } else if (what && what !== 'relincho') this.spooked(what, 'Demasiado cerca: se ha espantado. Dale aire.');
+  }
+
+  /** Lo deja por ahora */
+  quit(): void {
+    if (this.state.save().escape) this.settle(false);
+    else this.ashore();
+  }
+
+  /** De vuelta al coche */
+  private ashore(then?: () => void): void {
+    if (this.mode() !== 'arreo') return;
+    this.fade(() => {
+      this.stray.end();
+      this.openDoor(null);
+      this.mode.set('coche');
+      this.chase.set(null);
+      then?.();
+      this.snap();
+    });
+  }
+
+  keepLost(): void {
+    const { horse } = this.state.save().lost!;
+    this.state.change(rules.keepLost);
+    this.audio.play('nacer');
+    this.toast.show(`${horse.name} ya es de la manada. Necesita comer y desparasitarse.`);
+    this.panel.set('nada');
+  }
+
+  returnLost(): void {
+    const got = this.state.change(rules.returnLost);
+    this.audio.play(got ? 'moneda' : 'relincho');
+    if (got) this.toast.show(`El dueño te da ${got} € y corre la voz: +2 de fama.`);
+    this.panel.set('nada');
+  }
+
   // --- A pie ---
 
   /** Hacia dónde andar: teclado (arriba es el norte) o dedo */
@@ -319,6 +465,9 @@ export class GameService {
     if (code === 'KeyM') this.audio.toggle();
     else if (this.mode() === 'rapa') {
       if (code === 'Space' || code === 'KeyE') this.yell();
+    } else if (this.mode() === 'arreo') {
+      if (code === 'Space' || code === 'KeyE') this.yell();
+      else if (code === 'Escape') this.quit();
     } else if (code === 'Escape') {
       if (this.panel() !== 'nada') this.close();
     } else if (code === 'KeyE') this.act();
@@ -332,19 +481,20 @@ export class GameService {
 
   act(): void {
     if (this.panel() !== 'nada') return;
-    if (this.prompt() === 'Ver los rodales') this.toggle('madera');
+    if (this.prompt() === AFOOT) this.afoot();
+    else if (this.prompt() === 'Ver los rodales') this.toggle('madera');
     else if (this.prompt()) this.openRapa();
   }
 
   toggle(panel: Panel): void {
-    if (this.passing() || this.curtain() || this.mode() === 'rapa' || this.mode() === 'curro' || this.panel() === 'fuga') return;
+    if (this.passing() || this.curtain() || this.mode() !== 'coche' || this.panel() === 'fuga' || this.panel() === 'extraviado') return;
     if (panel !== 'manada') this.selected.set(null);
     this.panel.set(this.panel() === panel ? 'nada' : panel);
   }
 
   /** Cierra lo que haya abierto, salvo lo que no se puede esquivar */
   close(): void {
-    if (this.panel() === 'fuga' || this.mode() === 'curro') return;
+    if (this.panel() === 'fuga' || this.panel() === 'extraviado' || this.mode() === 'curro') return;
     this.selected.set(null);
     this.panel.set('nada');
   }
@@ -407,8 +557,9 @@ export class GameService {
 
   /** El botón grande. Si hay algo que no puede esperar, lleva a ello. */
   next(): void {
-    if (this.passing() || this.curtain() || this.mode() === 'rapa' || this.mode() === 'curro') return;
+    if (this.passing() || this.curtain() || this.mode() !== 'coche') return;
     if (this.state.save().escape) this.panel.set('fuga');
+    else if (this.state.save().lost?.caught) this.panel.set('extraviado');
     else if (this.state.rapaDay()) this.openRapa();
     else this.dusk(false);
   }
@@ -496,7 +647,7 @@ export class GameService {
   }
 
   yell(): void {
-    if (this.drive?.yell()) this.audio.play('grito');
+    if (this.mode() === 'arreo' ? this.stray.yell() : this.drive?.yell()) this.audio.play('grito');
   }
 
   /** Los vecinos arrean por ti: juntan a más o menos dos de cada tres */

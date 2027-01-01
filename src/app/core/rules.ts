@@ -1,8 +1,8 @@
 import { COVER, daysToRapa, FOALING, RAPA, seasonIndex, seasonOf, TIMBER, YEAR, yearOf } from '../data/calendar';
 import { coatOf, COATS, FAIR } from '../data/coats';
-import { GORSE_FEEDS, GRASS_FEEDS, PARCELS, perimeter, SPECIES } from '../data/map';
+import { entryFor, fenced, GORSE_FEEDS, GRASS_FEEDS, HAUNTS, PARCELS, perimeter, SPECIES } from '../data/map';
 import { MILESTONES } from '../data/milestones';
-import { ADULT, ageOf, between, breed, clamp, isAdult, kinship, makeHorse, starsOf, TOO_CLOSE, wildGenes } from './genetics';
+import { ADULT, ageOf, between, breed, clamp, isAdult, kinship, makeHorse, pick, starsOf, TOO_CLOSE, wildGenes } from './genetics';
 import { FenceState, Herd, Horse, LogEntry, Offer, Save, Species, Stand, Weather } from './models';
 
 /** Por debajo de esto la valla puede ceder */
@@ -95,10 +95,10 @@ const START_WOODS: [Species | null, number][] = [['eucalipto', 2.5], ['pino', 4.
 
 export function freshSave(name = 'Xesteiras'): Save {
   const s: Save = {
-    name, day: 0, money: 400, prestige: 0, weather: 'sol', horses: [], herds: [{ id: 1, parcel: 0, stallion: null }], parcels: 1, gorse: PARCELS.map(() => GORSE_START), fence: {}, escape: null,
+    name, day: 0, money: 400, prestige: 0, weather: 'sol', horses: [], herds: [{ id: 1, parcel: 0, stallion: null }], parcels: 1, gorse: PARCELS.map(() => GORSE_START), fence: {}, escape: null, lost: null, lostNext: 7, claims: [],
     feeding: false, dewormed: -6, woods: START_WOODS.map(([kind, years]) => ({ kind, age: years * YEAR })), timber: null,
     market: [], rapa: { year: 0, penned: null, visitors: 0, done: false }, log: [], milestones: [], nextId: 1, lastRound: -1,
-    tally: { sold: 0, earned: 0, born: 0, rapas: 0, stands: 0 },
+    tally: { sold: 0, earned: 0, born: 0, rapas: 0, stands: 0, strays: 0, returned: 0 },
   };
   fences(s);
   for (const f of Object.values(s.fence)) Object.assign(f, { health: Math.round(between(72, 88)), known: 80, seen: -1 });
@@ -153,7 +153,9 @@ export function nextDay(s: Save, lost = false): void {
   losses(s);
   grow(s);
   wear(s, lost);
+  wander(s);
   if (t === RAPA) {
+    claim(s);
     s.rapa = { year: yearOf(s.day), penned: null, visitors: 0, done: false };
     for (const h of s.horses) h.seen = true;
     note(s, '¡Hoy es A Rapa! Todo Cuntis sube al curro.', 'bien');
@@ -194,7 +196,8 @@ function browse(s: Save): void {
 
 function foaling(s: Save): void {
   for (const dam of s.horses.filter((h) => h.due !== null && h.due <= s.day)) {
-    const sire = horseById(s, dam.by) ?? null;
+    const sire = horseById(s, dam.by) ?? dam.stud;
+    delete dam.stud;
     dam.due = null;
     dam.by = null;
     if (!sire) continue;
@@ -275,7 +278,122 @@ function wear(s: Save, lost: boolean): void {
   }
 }
 
+// --- Extraviados ---
+
+const OWNERS = ['Manolo de Sabucedo', 'Carme da Portela', 'Os de Fiáns', 'Xosé de Masteiro', 'Dolores de Cequeril', 'O Chané de Moraña', 'Pilar de Couso', 'Os irmáns de Campo Lameiro'];
+/** Lo que pide de multa el dueño si te encuentra con su caballo */
+export const FINE = 120;
+export const rewardOf = (s: Save, h: Horse) => Math.max(40, Math.round((valueOf(s, h) * 0.4) / 10) * 10);
+
+/** Aparece uno cada tanto, aguanta unas jornadas y, si nadie va, sigue su camino */
+function wander(s: Save): void {
+  if (s.lost) {
+    if (s.lost.caught || s.day <= s.lost.until) return;
+    note(s, `Nadie volvió a ver al caballo que andaba ${s.lost.where}.`);
+    dismiss(s);
+    return;
+  }
+  if (s.day < s.lostNext || s.escape || daysToRapa(s.day) < 4) return;
+  const spot = pick(HAUNTS.filter((h) => !fenced(s.parcels, h) && entryFor(s.parcels, h)));
+  if (!spot) return;
+  const a = Math.random() * Math.PI * 2;
+  const owner = Math.random() < 0.45 ? pick(OWNERS) : null;
+  s.lost = { horse: lostHorse(s), owner, x: spot.x, z: spot.z, hint: { x: spot.x + Math.sin(a) * 8, z: spot.z + Math.cos(a) * 8 }, where: spot.where, until: s.day + 3, away: -1, caught: false };
+  note(s, `Un vecino vio un caballo suelto ${spot.where}. Andará por ahí unas jornadas.`, 'bien');
+}
+
+/** Flaco y con bichos, pero de otra sangre. De vez en cuando, una joya. */
+function lostHorse(s: Save): Horse {
+  const sex = Math.random() < 0.6 ? 'F' : 'M';
+  const horse = makeHorse(s, sex, { born: s.day - YEAR * Math.round(between(3, 8)), casta: between(30, 62), condition: between(25, 42), parasites: between(55, 80) });
+  const luck = Math.random();
+  if (luck < 0.14) horse.genes[pick(['R', 'D', 'T'] as const)][0] = 1;
+  else if (luck < 0.24) horse.genes.C = [1, 0];
+  else if (luck < 0.36) horse.casta = between(70, 86);
+  else if (sex === 'F') {
+    const t = s.day % YEAR;
+    // Que no le toque parir mientras anda perdida
+    if (luck > 0.7 || (t > FOALING.to - 3 && t <= COVER)) return horse;
+    horse.stud = makeHorse(s, 'M', { casta: between(40, 75) });
+    horse.by = horse.stud.id;
+    horse.due = Math.max(s.day + 4, t > COVER ? s.day - t + YEAR + FOALING.from + Math.floor(Math.random() * 5) : 0);
+  }
+  return horse;
+}
+
+function dismiss(s: Save): void {
+  s.lost = null;
+  s.lostNext = s.day + Math.round(between(13, 21));
+}
+
+/** Manada que lo acoge: la de la parcela por la que entra */
+const hostOf = (s: Save) => {
+  const parcel = entryFor(s.parcels, s.lost!)?.parcel ?? s.parcels - 1;
+  return s.herds.find((m) => m.parcel === parcel) ?? s.herds[0];
+};
+
+export function keepLost(s: Save): void {
+  if (!s.lost) return;
+  const { horse, owner } = s.lost;
+  const herd = hostOf(s);
+  horse.herd = herd.id;
+  s.horses.push(horse);
+  s.tally.strays++;
+  if (owner) s.claims.push({ id: horse.id, name: horse.name, owner, value: valueOf(s, horse) });
+  note(s, `${horse.name} se queda en ${PARCELS[herd.parcel].name}.${owner ? ` Lleva la marca de ${owner}.` : ' Sangre nueva.'}`, 'bien');
+  if (herd.stallion === null && horse.sex === 'M') setStallion(s, herd.id, horse.id);
+  dismiss(s);
+  checkMilestones(s);
+}
+
+/** Lo entrega a su dueño, o lo suelta si no lo tiene */
+export function returnLost(s: Save): number {
+  if (!s.lost) return 0;
+  const { horse, owner } = s.lost;
+  const reward = owner ? rewardOf(s, horse) : 0;
+  if (owner) {
+    s.money += reward;
+    s.prestige += 2;
+    s.tally.returned++;
+    note(s, `${owner} recoge a su caballo: ${reward} € de gratificación y 2 de fama.`, 'bien');
+  } else note(s, 'El caballo perdido vuelve al monte.');
+  dismiss(s);
+  checkMilestones(s);
+  return reward;
+}
+
+/** En la Rapa se juntan todos los besteiros, y más de uno reconoce su marca */
+function claim(s: Save): void {
+  for (const c of s.claims) {
+    if (Math.random() > 0.65) {
+      note(s, `${c.owner} no vino a la Rapa. Nadie pregunta por ${c.name}.`);
+      continue;
+    }
+    const here = !!horseById(s, c.id);
+    const cost = FINE + (here ? 0 : c.value);
+    removeHorse(s, c.id);
+    s.money -= cost;
+    s.prestige = Math.max(0, s.prestige - 3);
+    note(s, `${c.owner} reconoció su marca${here ? ` y se lleva a ${c.name}` : ` en los papeles de ${c.name}`}: ${cost} € y 3 de fama perdidos.`, 'mal');
+  }
+  s.claims = [];
+}
+
 export const repairCost = (s: Save) => (s.escape ? COST.repair + COST.stray * s.escape.horses.length : 0);
+
+/** Los que se han vuelto a meter a pie. Si no falta ninguno, basta con pagar la valla y no se pierde la jornada. */
+export function bringBack(s: Save, ids: number[], spooked: boolean): boolean {
+  if (!s.escape) return false;
+  const { edge } = s.escape;
+  s.escape.horses = s.escape.horses.filter((id) => !ids.includes(id));
+  s.escape.tried ||= spooked;
+  if (s.escape.horses.length) return false;
+  s.money -= COST.repair;
+  s.fence[edge] = { health: 100, known: 100, seen: s.day };
+  s.escape = null;
+  note(s, `Fugados de vuelta a pie y valla rehecha: ${COST.repair} €, sin perder la jornada.`, 'bien');
+  return true;
+}
 
 /** Arregla la valla y trae a los fugados. Cuesta dinero, aunque haya que dejarlo a deber, y la jornada entera. */
 export function repairEscape(s: Save): void {
@@ -404,6 +522,8 @@ export function expand(s: Save): boolean {
   s.parcels++;
   s.herds.push(herd);
   fences(s);
+  // Si el perdido andaba justo por aquí, se queda dentro
+  if (s.lost && fenced(s.parcels, s.lost)) s.lost.caught = true;
   note(s, `Cercada ${next.name}. Falta un macho que la haga suya.`, 'bien');
   // El mejor macho joven que sobre se queda con ella y se lleva unas cuantas yeguas que no sean de su sangre
   const heir = spareMales(s).sort((a, b) => b.casta - a.casta)[0];
@@ -507,7 +627,7 @@ export function checkMilestones(s: Save): void {
   }
 }
 
-export type AlertId = 'fuga' | 'rapa' | 'valla' | 'paridera' | 'desparasitar' | 'sangre' | 'carnes' | 'macho' | 'machos' | 'ronda' | 'deuda' | 'madera';
+export type AlertId = 'fuga' | 'rapa' | 'valla' | 'paridera' | 'desparasitar' | 'sangre' | 'carnes' | 'macho' | 'machos' | 'ronda' | 'deuda' | 'madera' | 'extraviado';
 export interface Alert {
   id: AlertId;
   text: string;
@@ -540,6 +660,11 @@ export function alertsOf(s: Save): Alert[] {
   if (!alone && left) add('macho', false, `Faltan machos: ${left} sin cubrir`, `Hace falta un macho adulto por cada ${MARES_PER_MALE} yeguas. Trae otro a esa manada.`);
   if (alone) add('macho', false, 'Manada sin macho', 'Sin macho no habrá potros. Búscale uno.');
   if (s.timber && s.woods.some(isRipe)) add('madera', false, 'Espera el maderista', 'Compra los rodales maduros hasta que acabe el otoño.');
+  if (s.lost?.caught) add('extraviado', true, 'Caballo recogido', 'Decide qué haces con él.');
+  else if (s.lost) {
+    const days = s.lost.until - s.day;
+    add('extraviado', false, s.lost.away === s.day ? 'Extraviado: mañana será' : 'Caballo extraviado', `Lo vieron ${s.lost.where}. ${days ? `Quedan ${days + 1} jornadas` : 'Es la última jornada'} para dar con él.`);
+  }
   const spare = spareMales(s).length;
   if (spare > 1) add('machos', false, `${spare} machos de más`, 'Riñen y castigan la valla. Véndelos.');
   const idle = s.day - s.lastRound;

@@ -13,11 +13,12 @@ import { Hud } from '../ui/hud';
 import { MapPanel } from '../ui/map';
 import { Notebook } from '../ui/notebook';
 import { EscapePanel, RapaPanel } from '../ui/rapa';
+import { LostPanel } from '../ui/lost';
 import { TimberPanel } from '../ui/timber';
 
 @Component({
   selector: 'app-play',
-  imports: [RouterLink, Hud, CarePanel, FairPanel, HerdPanel, MapPanel, Notebook, EscapePanel, RapaPanel, TimberPanel],
+  imports: [RouterLink, Hud, CarePanel, FairPanel, HerdPanel, LostPanel, MapPanel, Notebook, EscapePanel, RapaPanel, TimberPanel],
   // El motor vive lo que vive esta pantalla
   providers: [GameService, SceneService, InputService],
   template: `
@@ -36,6 +37,7 @@ import { TimberPanel } from '../ui/timber';
         @case ('cuaderno') { <app-notebook /> }
         @case ('ajustes') { <app-notebook start="ajustes" /> }
         @case ('rapa') { <app-rapa /> }
+        @case ('extraviado') { <app-lost /> }
         @case ('fuga') { <app-escape /> }
       }
       <div class="toasts" role="status">@for (t of toast.toasts(); track t.id) { <p>{{ t.text }}</p> }</div>

@@ -67,6 +67,12 @@ Todo está en `data/` y `core/`, con nombre propio, para poder afinarlo.
 - Hierba seca: 3 € por caballo y jornada. Cada parcela mantiene 10 caballos: hierba para 8,5 (un 30 % más en primavera, un 40 % menos en invierno) y toxo para 4 más si está entero.
 - Toxo: cada caballo come de 0,05 puntos por jornada en primavera a 0,2 en invierno; rebrota de 3 a 0,5, más cuanto más comido está. Con 10 caballos se queda a la mitad; con 14 o más se acaba.
 
+**Extraviados**
+- Cada 13 a 21 jornadas un vecino ve un caballo suelto fuera del cierre y queda por allí cuatro jornadas. El mapa señala la zona, no el sitio; cerca hay huellas y se oye relinchar.
+- Con el coche encima se espanta. Se baja a pie y se arrea hasta un portillo, en el tramo de valla más cercano. A la tercera espantada se pierde hasta el día siguiente.
+- Las fugas usan el mismo arreo: si los traes tú, se paga solo la valla y no se pierde la jornada; si no, los vecinos cobran por cabeza y se va el día.
+- Con marca ajena se devuelve (gratificación y fama) o se queda uno con él (en la Rapa, 65 % de que lo reclamen, con multa). Sin marca es sangre nueva; a veces trae capa rara, mucha casta o viene preñada.
+
 **Vallas**
 - El cierre va siempre por el borde de una pista. Solo hay paso canadiense donde un camino entra en el cercado, y siempre atravesado. Lo calcula `python3 tools/bake-fences.py`: hay que volver a lanzarlo si cambian las pistas.
 - Pierden entre 1 y 5 puntos por jornada, más con lluvia, en invierno, con sobrepasto o con machos de más. Por debajo de 45 pueden ceder.

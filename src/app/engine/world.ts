@@ -36,7 +36,7 @@ function badge(text: string, color: string): SpriteMaterial {
 
 export interface Checkpoint extends Spot {
   id: string;
-  kind: 'valla' | 'manada';
+  kind: 'valla' | 'manada' | 'perdido';
 }
 
 /** El monte que se ve: suelo, plantas, vallas, curro y manadas */
@@ -47,6 +47,8 @@ export class World {
   readonly air = new Atmosphere();
   readonly dynamic = new Group();
   barriers: FenceEdge[] = [];
+  /** Tramo con el portillo abierto */
+  door: string | null = null;
   private readonly soil = groundMesh();
   private plants?: Flora;
   private gorse: number[] = [];
@@ -54,6 +56,7 @@ export class World {
   private readonly fences = new Map<string, { root: Group; look: string }>();
   private readonly marks = new Map<string, Sprite>();
   private readonly fenceMark = badge('!', '#c4703a');
+  private readonly doorMark = badge('↓', '#e0782a');
   private readonly herdMark = badge('?', '#6f9a5c');
   private readonly ring = new Mesh(new RingGeometry(0.75, 1, 28).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#fff8ea', transparent: true, opacity: 0.85, depthTest: false, fog: false }));
   private time = 0;
@@ -94,7 +97,7 @@ export class World {
     for (const edge of edges) {
       const { health } = s.fence[edge.id];
       // Se rehace solo cuando el desgaste se nota, o al ampliar: cambian los remates y los pasos
-      const look = `${s.parcels}-` + (health <= 0 ? 0 : 1 + Math.floor(health / 12));
+      const look = `${s.parcels}-${edge.id === this.door}-` + (health <= 0 ? 0 : 1 + Math.floor(health / 12));
       const old = this.fences.get(edge.id);
       if (old?.look !== look) {
         if (old) {
@@ -102,7 +105,7 @@ export class World {
           old.root.traverse((o) => o instanceof Mesh && o.geometry.dispose());
         }
         const root = new Group();
-        root.add(...bake([fenceModel(edge, health)], 400));
+        root.add(...bake([fenceModel(edge, health, edge.id === this.door)], 400));
         this.scene.add(root);
         this.fences.set(edge.id, { root, look });
       }
@@ -117,7 +120,7 @@ export class World {
     for (const p of points) {
       let sprite = this.marks.get(p.id);
       if (!sprite) {
-        sprite = new Sprite(p.kind === 'valla' ? this.fenceMark : this.herdMark);
+        sprite = new Sprite(p.kind === 'manada' ? this.herdMark : p.kind === 'valla' ? this.fenceMark : this.doorMark);
         sprite.scale.setScalar(1.9);
         sprite.renderOrder = 5;
         this.scene.add(sprite);

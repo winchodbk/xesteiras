@@ -1,10 +1,10 @@
 import { Group } from 'three';
 import { ageOf, isAdult, isFoal } from '../core/genetics';
 import { Save } from '../core/models';
-import { centerOf, outline, perimeter, Spot } from '../data/map';
+import { inside, centerOf, outline, perimeter, Spot } from '../data/map';
 import { HorseModel } from './models/horse';
 import { bushes, obstaclesNear } from './flora';
-import { border, ground, inside, keepInside, landAt } from './terrain';
+import { border, ground, keepInside, landAt } from './terrain';
 
 export interface Walker extends Spot {
   id: number;

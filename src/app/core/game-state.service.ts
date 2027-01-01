@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { daysToRapa, jornadaOf, seasonOf, YEAR, yearOf } from '../data/calendar';
-import { PARCEL_FEEDS, PARCELS, perimeter, SPECIES } from '../data/map';
+import { entryFor, PARCEL_FEEDS, PARCELS, perimeter, SPECIES } from '../data/map';
 import { Herd, Horse, Save, Species } from './models';
 import { PersistenceService } from './persistence.service';
 import { alertsOf, freshSave, GORSE_START, grazing, horseById } from './rules';
@@ -21,6 +21,9 @@ function repair(raw: Partial<Save>): Save {
   s.fence = {};
   for (const e of perimeter(s.parcels)) s.fence[e.id] = { health: 80, known: 80, seen: s.day, ...raw.fence?.[e.id] };
   if (s.escape && !s.fence[s.escape.edge]) s.escape = null;
+  s.lost = raw.lost && sane(raw.lost.horse) && (raw.lost.caught || entryFor(s.parcels, raw.lost)) ? raw.lost : null;
+  s.lostNext = num(raw.lostNext, s.day + 2);
+  s.claims = Array.isArray(raw.claims) ? raw.claims : [];
   s.woods = base.woods.map((w, i) => {
     const old = raw.woods?.[i];
     return old ? { kind: old.kind && old.kind in SPECIES ? old.kind : null, age: Math.max(0, num(old.age, 0)) } : w;
@@ -37,7 +40,7 @@ function repair(raw: Partial<Save>): Save {
   s.log = Array.isArray(raw.log) ? raw.log : [];
   s.milestones = Array.isArray(raw.milestones) ? raw.milestones : [];
   s.market = (Array.isArray(raw.market) ? raw.market : []).filter((o) => o && sane(o.horse));
-  s.nextId = Math.max(num(raw.nextId, 1), ...s.horses.map((h) => h.id + 1), ...s.market.map((o) => o.horse.id + 1));
+  s.nextId = Math.max(num(raw.nextId, 1), ...s.horses.map((h) => h.id + 1), ...s.market.map((o) => o.horse.id + 1), ...(s.lost ? [s.lost.horse.id + 1] : []));
   return s;
 }
 

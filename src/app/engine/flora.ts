@@ -1,11 +1,11 @@
 import { BufferGeometry, ConeGeometry, Group, IcosahedronGeometry, InstancedMesh, Object3D, OctahedronGeometry } from 'three';
 import { SeasonId, Species } from '../core/models';
 import { HOUSES } from '../data/cover';
-import { CURRO, HALF, HOME, inStand, outline, PARCELS, Spot, SUMMIT, WOODPILE } from '../data/map';
+import { inside, CURRO, HALF, HOME, inStand, outline, PARCELS, Spot, SUMMIT, WOODPILE } from '../data/map';
 import { detail, Leafy, Paint } from './models/paint';
 import { Palette, PALETTES } from './models/season';
 import { Shape } from './models/shape';
-import { altitude, dice, fenceGap, ground, inside, landAt, ripple, trackGap } from './terrain';
+import { altitude, dice, fenceGap, ground, landAt, ripple, trackGap } from './terrain';
 
 /** Algo contra lo que choca el coche */
 export interface Obstacle extends Spot {

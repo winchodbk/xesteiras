@@ -4,12 +4,13 @@ import { Detail } from '../core/detail.service';
 import { Spot } from '../data/map';
 import { peep } from './models/paint';
 
-export type View = 'coche' | 'rapa' | 'curro';
+export type View = 'coche' | 'rapa' | 'curro' | 'arreo';
 
 /** Teleobjetivo alto, a la manera de los juegos de rally en miniatura */
 const VIEWS: Record<View, { tilt: number; distance: number }> = {
   coche: { tilt: 0.56, distance: 50 },
   rapa: { tilt: 0.88, distance: 76 },
+  arreo: { tilt: 0.82, distance: 64 },
   curro: { tilt: 0.66, distance: 46 },
 };
 
@@ -109,7 +110,7 @@ export class SceneService {
     const { tilt, distance } = VIEWS[view];
     const { aspect } = this.camera;
     const k = snap ? 1 : 1 - Math.exp(-dt * 4);
-    const goal = distance * (aspect < 1 ? (view === 'rapa' ? 1.75 : 1.25) : 1) * (view === 'rapa' ? 1 : this.zoom);
+    const goal = distance * (aspect < 1 ? (view === 'rapa' ? 1.75 : 1.25) : 1) * (view === 'rapa' || view === 'arreo' ? 1 : this.zoom);
     const swing = Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw));
     this.yaw += swing * (snap ? 1 : 1 - Math.exp(-dt * turn));
     this.look.lerp(new Vector3(target.x, target.y + 0.8, target.z), k);

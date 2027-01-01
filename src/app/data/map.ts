@@ -94,6 +94,51 @@ const PERIMETERS: FenceEdge[][] = ENCLOSURES.map((sides) =>
 /** Vallas que cierran las primeras n parcelas juntas */
 export const perimeter = (n: number): FenceEdge[] => PERIMETERS[n - 1];
 
+/** Dentro de un polígono cualquiera */
+export function inside(poly: Spot[], x: number, z: number): boolean {
+  let odd = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i];
+    const b = poly[j];
+    if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) odd = !odd;
+  }
+  return odd;
+}
+
+/** Claros por los que asoma algún caballo perdido, siempre fuera de lo cercado */
+export const HAUNTS: (Spot & { where: string })[] = [
+  { x: 38, z: -142, where: 'al norte del curro' }, { x: 145, z: -72, where: 'por Portelacima' }, { x: -10, z: 22, where: 'por A Portela' }, { x: 138, z: -18, where: 'por las Leguiñas' },
+  { x: 22, z: 26, where: 'entre A Portela y Masteiro' }, { x: -10, z: -58, where: 'cara a Fiáns' }, { x: 122, z: -102, where: 'por Campos Longos' }, { x: 142, z: -94, where: 'al sur de la fraga' },
+  { x: 102, z: 10, where: 'por el Foxo' }, { x: 66, z: -2, where: 'al norte de Masteiro' }, { x: 10, z: -34, where: 'por debajo de O Castelo' }, { x: 30, z: -46, where: 'por la ladera de O Castelo' },
+];
+const turnOf = (p: Spot, q: Spot, r: Spot) => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
+export const crosses = (a: Spot, b: Spot, c: Spot, d: Spot) => turnOf(a, b, c) * turnOf(a, b, d) < 0 && turnOf(c, d, a) * turnOf(c, d, b) < 0;
+export const fenced = (n: number, p: Spot) => OUTLINES.slice(0, n).some((o) => inside(o, p.x, p.z));
+/** Sitio abierto al que van a parar los que se escapan por un tramo: lejos, pero con el camino de vuelta despejado */
+export function refuge(n: number, e: FenceEdge, turn: number): Spot {
+  const lines = perimeter(n).flatMap((f) => f.lines);
+  const door = { x: e.mid.x + e.out.x * 1.5, z: e.mid.z + e.out.z * 1.5 };
+  const base = Math.atan2(e.out.x, e.out.z);
+  for (const d of [32, 26, 20, 14]) {
+    for (let i = 0; i < 15; i++) {
+      const a = base + ((i + turn) % 15 - 7) * 0.17;
+      const p = { x: door.x + Math.sin(a) * d, z: door.z + Math.cos(a) * d };
+      const clear = Math.max(Math.abs(p.x), Math.abs(p.z)) < 150 && Math.hypot(p.x - CURRO.x, p.z - CURRO.z) > CURRO.radius + 6 && !fenced(n, p);
+      if (clear && !lines.some((l) => l.some((q, k) => k > 0 && (crosses(l[k - 1], q, door, p) || Math.hypot(q.x - p.x, q.z - p.z) < 6)))) return p;
+    }
+  }
+  return { x: door.x + e.out.x * 8, z: door.z + e.out.z * 8 };
+}
+/** Tramo por el que meter a un caballo que está fuera: el más cercano al que se llega sin otra valla por medio */
+export function entryFor(n: number, p: Spot): FenceEdge | undefined {
+  const gap = (e: FenceEdge) => Math.hypot(e.mid.x - p.x, e.mid.z - p.z);
+  const clear = (e: FenceEdge) => {
+    const door = { x: e.mid.x + e.out.x * 1.5, z: e.mid.z + e.out.z * 1.5 };
+    return !perimeter(n).some((f) => f.lines.some((l) => l.some((q, i) => i > 0 && crosses(l[i - 1], q, door, p))));
+  };
+  return perimeter(n).filter(clear).sort((a, b) => gap(a) - gap(b)).find((e) => gap(e) < 62);
+}
+
 /** Medio lado de cada rodal */
 const STAND = { x: 5.6, z: 5.2 };
 /** Centro de cada rodal */

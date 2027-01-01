@@ -30,6 +30,7 @@ type Tab = 'bitacora' | 'hitos' | 'capas' | 'guia' | 'ajustes';
           <p><b>El toxo.</b> Los caballos también lo comen, sobre todo cuando escasea la hierba. Rebrota en primavera; con demasiados caballos, se acaba. En Cuidados ves cuánto queda.</p>
           <p><b>La madera.</b> El primer día del otoño viene el maderista y ofrece por los rodales maduros; su cuadrilla los corta. Luego replanta: el eucalipto crece pronto y vale poco, el pino va a medias y el carballo tarda, pero es el que más vale.</p>
           <p><b>La sangre.</b> A los dos años, las hijas de tu macho ya crían. Cámbialo antes del verano, desde Manadas o en la Feria. Hace falta un macho adulto por cada 20 yeguas: las que pasen se quedan sin cubrir.</p>
+          <p><b>Los extraviados.</b> A veces un vecino ve un caballo suelto. Ve a la zona azul del mapa, sigue las huellas y el relincho, para lejos y baja a pie. Llévalo por detrás hasta el portillo: si lo aprietas mucho, se espanta. Si lleva marca, tiene dueño: devolverlo da fama; quedártelo, problemas en la Rapa. Si no la lleva, es sangre nueva. Los tuyos, cuando se escapan, se traen igual.</p>
           <p><b>La fiesta.</b> A Rapa se cobra por entradas. Más caballos, más fama y piezas raras traen más gente.</p>
         }
         @case ('ajustes') {

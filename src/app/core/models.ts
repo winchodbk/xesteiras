@@ -34,6 +34,8 @@ export interface Horse {
   by: number | null;
   /** Falso mientras nadie haya visto al potro */
   seen: boolean;
+  /** Yegua recogida ya preñada: el padre, que nadie conoce */
+  stud?: Horse;
 }
 
 export interface Herd {
@@ -71,6 +73,34 @@ export interface LogEntry {
 export interface Escape {
   edge: string;
   horses: number[];
+  /** Ya se salió a buscarlos y se espantaron: ahora toca llamar a los vecinos */
+  tried?: boolean;
+}
+
+/** Caballo perdido fuera del cierre */
+export interface Lost {
+  horse: Horse;
+  /** De quién es la marca; null si no lleva */
+  owner: string | null;
+  x: number;
+  z: number;
+  /** Centro de la zona que señala el vecino: cerca, pero no clavado */
+  hint: { x: number; z: number };
+  where: string;
+  /** Última jornada que anda por aquí */
+  until: number;
+  /** Jornada en que se asustó y ya no se deja ver */
+  away: number;
+  /** Ya está dentro del cierre, a falta de decidir */
+  caught: boolean;
+}
+
+/** Caballo con marca ajena que te quedaste */
+export interface Claim {
+  id: number;
+  name: string;
+  owner: string;
+  value: number;
 }
 
 export interface Rapa {
@@ -99,6 +129,10 @@ export interface Save {
   gorse: number[];
   fence: Record<string, FenceState>;
   escape: Escape | null;
+  lost: Lost | null;
+  /** Jornada desde la que puede aparecer el siguiente */
+  lostNext: number;
+  claims: Claim[];
   /** Hierba seca cada jornada mientras haya dinero */
   feeding: boolean;
   dewormed: number;
@@ -114,5 +148,5 @@ export interface Save {
   /** Última ronda en la que se miró algo */
   lastRound: number;
   /** Potros vendidos, años de rapa y demás cuentas para los hitos */
-  tally: { sold: number; earned: number; born: number; rapas: number; stands: number };
+  tally: { sold: number; earned: number; born: number; rapas: number; stands: number; strays: number; returned: number };
 }

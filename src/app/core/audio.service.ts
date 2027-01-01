@@ -71,7 +71,8 @@ export class AudioService {
     if (this.ctx) this.master.gain.setTargetAtTime(this.muted() ? 0 : 1, this.ctx.currentTime, 0.08);
   }
 
-  play(sound: Sound): void {
+  /** far, de 0 a 1: lo lejos que suena un relincho */
+  play(sound: Sound, far = 0): void {
     if (!this.ctx || this.muted()) return;
     const t = this.ctx.currentTime;
     const tune = (notes: number[], gap: number, level = 0.13) => notes.forEach((n, i) => this.bell(n, t + i * gap, 0.5, level, this.master));
@@ -87,7 +88,7 @@ export class AudioService {
     } else if (sound === 'golpe') this.splash(t, 0.22, 240, 0.7);
     else if (sound === 'claxon') for (const n of [64, 68]) this.voice('sawtooth', n, t, 0.02, 0.4, 0.06, this.master);
     else if (sound === 'grito') this.glide('sawtooth', [340, 520, 300], t, 0.45, 0.09, 1100);
-    else this.glide('sawtooth', [900, 1250, 780, 980, 520], t, 0.95, 0.05, 1700);
+    else this.glide('sawtooth', [900, 1250, 780, 980, 520], t, 0.95, 0.05 * (1 - far) ** 1.5 + 0.004, 1700 - far * 700);
   }
 
   /** Ronroneo del motor: revoluciones de 0 a 1, o null si está parado */

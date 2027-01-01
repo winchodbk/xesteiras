@@ -1,5 +1,5 @@
 import { Cover, coverOf } from '../data/cover';
-import { CURRO, EDGE, HALF, HOME, inStand, outline, PARCELS, Spot, SUMMIT } from '../data/map';
+import { CURRO, EDGE, HALF, HOME, inside, inStand, outline, PARCELS, Spot, SUMMIT } from '../data/map';
 import { RELIEF, TRACKS } from '../data/relief';
 
 /** Lado de cada casilla del suelo, y casillas por lado */
@@ -189,17 +189,6 @@ export function nearOn(a: Spot, b: Spot, x: number, z: number): Spot {
   const dz = b.z - a.z;
   const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
   return { x: a.x + dx * t, z: a.z + dz * t };
-}
-
-/** Dentro de un polígono cualquiera */
-export function inside(poly: Spot[], x: number, z: number): boolean {
-  let odd = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const a = poly[i];
-    const b = poly[j];
-    if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) odd = !odd;
-  }
-  return odd;
 }
 
 /** Mete un punto en el polígono, a cierta distancia del borde */

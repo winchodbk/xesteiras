@@ -16,6 +16,10 @@ import { Sheet } from './sheet';
       @for (h of game.chart().horses; track $index) { <circle [attr.cx]="h.x" [attr.cy]="h.z" [attr.r]="big() ? 1.7 : 2.2" fill="#6b4226" /> }
       @for (p of marks; track p.name) { <circle [attr.cx]="p.x" [attr.cy]="p.z" [attr.r]="big() ? 3 : 4" fill="#fff8ea" stroke="#a34f1d" stroke-width="1.500" /> }
       @if (big()) { @for (p of names; track p.name) { <text [attr.x]="p.x" [attr.y]="p.z - 6">{{ p.name }}</text> } }
+      @if (rumour(); as r) {
+        <circle class="zone" [attr.cx]="r.x" [attr.cy]="r.z" r="17" />
+        <g class="pin lost" [class.far]="r.far" [attr.transform]="r.at"><path d="M0 0C-3-5-6-7-6-11a6 6 0 1 1 12 0c0 4-3 6-6 11z" /><path class="mark" d="M-1.800-13a1.900 1.900 0 1 1 2.600 1.900c-.6.3-.8.7-.8 1.400M0-7.400v.1" /></g>
+      }
       @for (p of pins(); track p.id) {
         <g class="pin" [class.far]="p.far" [attr.transform]="p.at"><path d="M0 0C-3-5-6-7-6-11a6 6 0 1 1 12 0c0 4-3 6-6 11z" /><path class="mark" d="M0-14.500v4.500M0-7.600v.1" /></g>
       }
@@ -28,6 +32,7 @@ import { Sheet } from './sheet';
     path { fill: none; }
     .car path { fill: #c9523a; }
     .pin path { fill: #e0782a; stroke: #fff8ea; stroke-width: 1.600; } .pin .mark { fill: none; stroke: #fff; stroke-width: 2.200; stroke-linecap: round; } .far { opacity: .8; }
+    .pin.lost path { fill: #3f7fa8; } .pin.lost .mark { fill: none; stroke-width: 1.700; } .zone { fill: #3f7fa833; stroke: #3f7fa8; stroke-width: 1.500; stroke-dasharray: 4 3; }
     text { font: 900 7.500px Nunito, sans-serif; fill: #5b4030; text-anchor: middle; paint-order: stroke; stroke: #fff3da; stroke-width: 2.500px; stroke-linejoin: round; }
   `,
   host: { '[class.big]': 'big()' },
@@ -68,17 +73,24 @@ export class Chart {
   protected readonly pins = computed(() => {
     const s = this.state.save();
     const scale = this.big() ? 0.95 : 1.25;
-    return perimeter(s.parcels).filter((e) => s.fence[e.id]?.seen !== s.day).map(({ id, mid }) => {
-      if (this.big()) return { id, far: false, at: `translate(${mid.x} ${mid.z}) scale(${scale})` };
-      const { x, z } = this.middle();
-      const d = Math.hypot(mid.x - x, mid.z - z);
-      const reach = this.half - 9;
-      const far = d > reach;
-      const k = far ? reach / d : 1;
-      // La punta marca el sitio; asomado, se centra en el borde
-      return { id, far, at: `translate(${x + (mid.x - x) * k} ${z + (mid.z - z) * k + (far ? 7 : 0)}) scale(${far ? 0.9 : scale})` };
-    });
+    return perimeter(s.parcels).filter((e) => s.fence[e.id]?.seen !== s.day).map(({ id, mid }) => ({ id, ...this.pin(mid, scale) }));
   });
+  /** Zona en la que alguien vio al caballo perdido */
+  protected readonly rumour = computed(() => {
+    const { lost, day } = this.state.save();
+    return lost && !lost.caught && lost.away !== day ? { ...lost.hint, ...this.pin(lost.hint, this.big() ? 1.2 : 1.5) } : null;
+  });
+
+  private pin(p: { x: number; z: number }, scale: number): { far: boolean; at: string } {
+    if (this.big()) return { far: false, at: `translate(${p.x} ${p.z}) scale(${scale})` };
+    const { x, z } = this.middle();
+    const d = Math.hypot(p.x - x, p.z - z);
+    const reach = this.half - 9;
+    const far = d > reach;
+    const k = far ? reach / d : 1;
+    // La punta marca el sitio; asomado, se centra en el borde
+    return { far, at: `translate(${x + (p.x - x) * k} ${z + (p.z - z) * k + (far ? 7 : 0)}) scale(${far ? scale * 0.72 : scale})` };
+  }
 
   constructor() {
     afterNextRender(() => {
@@ -101,7 +113,7 @@ export class Chart {
         <button (click)="game.travel('cumbre')">Alto de Xesteiras, 715 m</button>
         @for (p of parcels(); track p.i) { <button (click)="game.travel(p.i)">{{ p.name }}</button> }
       </nav>
-      <p>Valla <b style="color: #7a5b3e">firme</b>, <b style="color: #c27518">gastada</b> o <b style="color: #c9402f">floja</b>, según la última vez que la miraste. Los hitos naranjas son los tramos sin revisar hoy. A trazos, si hace más de cinco jornadas.</p>
+      <p>Valla <b style="color: #7a5b3e">firme</b>, <b style="color: #c27518">gastada</b> o <b style="color: #c9402f">floja</b>, según la última vez que la miraste. Los hitos naranjas son los tramos sin revisar hoy; el círculo azul, donde vieron un caballo perdido. A trazos, si hace más de cinco jornadas.</p>
     </app-sheet>
   `,
   styles: `

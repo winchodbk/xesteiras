@@ -97,6 +97,8 @@ export function woodpileModel(): Mesh {
   return m;
 }
 
+/** Medio ancho del portillo que se abre para meter a un extraviado */
+const DOOR = 2.6;
 /** Medio ancho del paso canadiense */
 const GATE = 2.5;
 
@@ -129,7 +131,7 @@ function rail(s: Shape, p: Spot, q: Spot, w: number, h: number, color: string, h
 }
 
 /** Estacas y alambre de un tramo del cercado. Cuanto peor está, más torcido. */
-export function fenceModel(e: FenceEdge, health: number): Group {
+export function fenceModel(e: FenceEdge, health: number, open = false): Group {
   const s = new Shape();
   const rnd = dice(e.mid.x * 31 + e.mid.z * 17);
   const tired = Math.max(0, 1 - health / 70);
@@ -139,11 +141,13 @@ export function fenceModel(e: FenceEdge, health: number): Group {
     const posts = pace(line, 2.2);
     // Valla rota: un hueco a un cuarto del tramo
     const broken = (i: number) => health <= 0 && line === longest && Math.abs(i / posts.length - 0.28) < 0.06;
+    const door = (p: Spot) => open && Math.hypot(p.x - e.mid.x, p.z - e.mid.z) < DOOR;
     posts.forEach((p, i) => {
+      if (door(p)) return;
       const fallen = broken(i);
       s.box(0.17, 1.25, 0.17, color, p.x, ground(p.x, p.z) + (fallen ? 0.12 : 0.5), p.z, 0.03, fallen ? { rx: 1.5, ry: rnd() * 3 } : { rx: (rnd() - 0.5) * 0.7 * tired, rz: (rnd() - 0.5) * 0.7 * tired });
       const q = posts[i + 1];
-      if (!q || fallen || broken(i + 1)) return;
+      if (!q || fallen || broken(i + 1) || door(q)) return;
       for (const h of [0.45, 0.9]) {
         if (tired > 0.4 && rnd() < tired * 0.35) continue;
         rail(s, p, q, 0.05, 0.06, '#d8cdb8', h - tired * 0.2 * rnd());
@@ -151,6 +155,17 @@ export function fenceModel(e: FenceEdge, health: number): Group {
     });
   }
   const root = new Group();
+  if (open) {
+    // Portillo: dos postes altos con un trapo y la cancilla abierta hacia dentro
+    const side = { x: -e.out.z, z: e.out.x };
+    for (const k of [-1, 1]) {
+      const p = { x: e.mid.x + side.x * DOOR * k, z: e.mid.z + side.z * DOOR * k };
+      const y = ground(p.x, p.z);
+      s.box(0.26, 2.3, 0.26, WOOD, p.x, y + 0.95, p.z, 0.04).box(0.34, 0.3, 0.34, '#e0782a', p.x, y + 2, p.z, 0.03);
+      const q = { x: p.x - e.out.x * 2.3, z: p.z - e.out.z * 2.3 };
+      for (const h of [0.35, 0.7, 1.05]) rail(s, p, q, 0.07, 0.1, WOOD, h);
+    }
+  }
   for (const g of e.gates) {
     // Barras atravesadas: el eje z de la rejilla cruza el camino
     const grid = new Shape();
